@@ -1,0 +1,5 @@
+interface:
+  display_name: "Cold Review"
+  short_description: "Alias: runs guided-review in self mode"
+policy:
+  allow_implicit_invocation: false

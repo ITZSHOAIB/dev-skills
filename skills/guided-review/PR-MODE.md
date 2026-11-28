@@ -35,4 +35,4 @@ Each acceptance item of an issue the PR closes is also a claim, and must hold at
 3. Make sure the review server is up: `curl -s -m 2 http://<host>:8765/` answers; otherwise start `node <skill dir>/serve.mjs` in the background and read the address it prints. Give `http://<host>:8765/<slug>.html`. The server lists every stored review at `/`, binds the Tailscale IP only (127.0.0.1 without Tailscale), and stays up until the human asks to stop it.
 4. One line each for the top two or three findings, and one line naming the lenses that ran.
 
-The human copies the prompt from the page to the implementor, and posts to the PR themselves if they want to. A shareable link beyond the tailnet means a Claude Docs copy, and only when asked.
+The human copies the prompt from the page to the implementor, and posts to the PR themselves if they want to. A shareable link beyond the tailnet means a hosted copy, and only when asked.

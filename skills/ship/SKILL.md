@@ -25,7 +25,7 @@ Done when every requirement is an acceptance item or a named open decision.
 
 Skip grilling when every item is checkable and no decision is open; otherwise grill. `--grill` and `--no-grill` override this, and under `--no-grill` take the conservative choice and list it in the PR. Say the verdict in one line.
 
-To grill, say this is the last time the run asks anything, then call the Skill tool with `grilling`. When the human confirms, draft a comment headed `## Decisions` (one line per choice, with its reason) and `## Acceptance` (the items as checkboxes), starting with `<!-- from /ship grilling -->`. Post it with `gh issue comment` only after the human approves the text; otherwise keep it in a temp folder outside the repo.
+To grill, say this is the last time the run asks anything, then load the `grilling` skill the way your agent loads skills. Without it, ask about one open decision at a time, each with your recommendation. When the human confirms, draft a comment headed `## Decisions` (one line per choice, with its reason) and `## Acceptance` (the items as checkboxes), starting with `<!-- from /ship grilling -->`. Post it with `gh issue comment` only after the human approves the text; otherwise keep it in a temp folder outside the repo.
 
 Done when no decision is open.
 
@@ -56,9 +56,9 @@ Push, then `gh pr create --draft` with a conventional title and a body that foll
 When `$ORCA_AGENT_SESSION_ID` is set, you run in Orca: start the review in a fresh tab of your own workspace, so this session stays on the build. `orca agent show "$ORCA_AGENT_SESSION_ID" --json` gives its `worktreeId`, then:
 
 ```sh
-orca agent launch --agent <agent> [--model <model>] --worktree "id:<worktreeId>" --prompt "/guided-review <PR URL>"
+orca agent launch --agent <agent> [--model <model>] --worktree "id:<worktreeId>" --prompt "<skill> <PR URL>"
 ```
 
-Take `<agent>` and `<model>` from `$SHIP_REVIEWER` (`<agent> [model]`, such as `claude claude-sonnet-5-5`; OpenCode's terminal takes no model flag and reviews with its configured model); when it is unset, use the agent you are running as. Outside Orca, suggest `/guided-review <PR URL>` instead.
+Take `<agent>` and `<model>` from `$SHIP_REVIEWER` (`<agent> [model]`, such as `claude claude-sonnet-5-5`; OpenCode's terminal takes no model flag and reviews with its configured model); when it is unset, use the agent you are running as. `<skill>` is `$guided-review` for Codex and `/guided-review` for the others. Outside Orca, suggest `/guided-review <PR URL>` instead.
 
 Report the PR URL, the CI state, any deferred work, and where the review is running.

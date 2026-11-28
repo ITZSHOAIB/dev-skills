@@ -1,0 +1,5 @@
+interface:
+  display_name: "Cold Docs"
+  short_description: "Fresh readers audit the docs, then the real gaps get fixed"
+policy:
+  allow_implicit_invocation: false
