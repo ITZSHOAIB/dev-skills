@@ -71,6 +71,17 @@ The skills are plain Markdown and Node scripts, so any agent that reads [Agent S
 
 `cold-docs`, `cold-walkthrough`, and the cold, security, and verify lenses of `guided-review` start fresh subagents. Without subagents, `guided-review` runs those lenses inline and the cold skills stop and say so. The examples below use `/`; in Codex, type `$` instead.
 
+### Configure
+
+The skills choose no models. Each setting lives with whatever already owns it:
+
+| Setting | Where |
+|---|---|
+| Model and effort of your session | Your agent: `/model` in Claude Code, `opencode.json`, Codex's `config.toml` |
+| Model of the subagents the skills start | Your agent's subagent settings, such as `CLAUDE_CODE_SUBAGENT_MODEL` in Claude Code |
+| The reviewer `ship` opens in Orca | `SHIP_REVIEWER="<agent> [model]"`, such as `claude claude-sonnet-5-5`; unset, the same agent |
+| Check commands, labels, changesets, docs rules | The project's `AGENTS.md` (or `CLAUDE.md`, `GEMINI.md`, `CONTRIBUTING.md`) |
+
 ---
 
 ## Which skill do I need?
