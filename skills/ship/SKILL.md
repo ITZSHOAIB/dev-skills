@@ -56,8 +56,10 @@ Push, then `gh pr create --draft` with a conventional title and a body that foll
 When `$ORCA_AGENT_SESSION_ID` is set, you run in Orca: start the review in a fresh tab of your own workspace, so this session stays on the build. `orca agent show "$ORCA_AGENT_SESSION_ID" --json` gives its `worktreeId`, then:
 
 ```sh
-orca agent launch --agent <agent> [--model <model>] --worktree "id:<worktreeId>" --prompt "<skill> <PR URL>"
+MSYS_NO_PATHCONV=1 orca agent launch --agent <agent> [--model <model>] --worktree "id:<worktreeId>" --prompt "<skill> <PR URL>"
 ```
+
+`MSYS_NO_PATHCONV=1` keeps Git Bash on Windows from rewriting `/guided-review` and the URL into Windows paths; other shells ignore it.
 
 Take `<agent>` and `<model>` from `$SHIP_REVIEWER` (`<agent> [model]`, such as `claude claude-sonnet-5-5`; OpenCode's terminal takes no model flag and reviews with its configured model); when it is unset, use the agent you are running as. `<skill>` is `$guided-review` for Codex and `/guided-review` for the others. Outside Orca, suggest `/guided-review <PR URL>` instead.
 
