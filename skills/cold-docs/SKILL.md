@@ -20,7 +20,7 @@ Done when the page list, the persona, the task, and how pages are fetched are wr
 
 ## 2. Send the goldfish
 
-Spawn 2 fresh `general-purpose` subagents in parallel, each with a different starting page, so they do not follow the same path. Use the template below, filling only `<PAGES>`, `<PERSONA>`, and `<TASK>`. The prompt carries no repository context, no summary of the conversation, and no hint about known problems, because a goldfish that has been told where to look finds only that.
+Spawn 2 fresh general-purpose subagents in parallel (any type with shell and web access, not a specialised reviewer). When your agent cannot start subagents, stop and say so: a goldfish in this context already knows too much., each with a different starting page, so they do not follow the same path. Use the template below, filling only `<PAGES>`, `<PERSONA>`, and `<TASK>`. The prompt carries no repository context, no summary of the conversation, and no hint about known problems, because a goldfish that has been told where to look finds only that.
 
 ```text
 You are <PERSONA>. You are reading documentation to <TASK>.

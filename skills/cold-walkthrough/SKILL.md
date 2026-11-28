@@ -23,7 +23,7 @@ Done when the entry point, persona, outcome, exclusions, and versions are writte
 
 ## 2. Send the testers
 
-Spawn 2 fresh `general-purpose` subagents in parallel, one per persona if you are testing both, otherwise two on the same persona with different tasks. Use the template below, filling only `<ENTRY>`, `<PERSONA>`, `<OUTCOME>`, `<DIR>`, `<SHELL>`, and `<OS>`. The prompt carries no repository access, no conversation history, and no hint about known problems.
+Spawn 2 fresh general-purpose subagents in parallel (any type with shell and web access, not a specialised reviewer). When your agent cannot start subagents, stop and say so: a tester in this context already knows too much., one per persona if you are testing both, otherwise two on the same persona with different tasks. Use the template below, filling only `<ENTRY>`, `<PERSONA>`, `<OUTCOME>`, `<DIR>`, `<SHELL>`, and `<OS>`. The prompt carries no repository access, no conversation history, and no hint about known problems.
 
 Give each tester its own empty directory outside the product's repository, so the product's source and instruction files cannot leak in.
 

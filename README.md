@@ -6,6 +6,7 @@
 
 <p align="center">
   <a href="#install">Install</a> &ensp;·&ensp;
+  <a href="#works-with">Works with</a> &ensp;·&ensp;
   <a href="#which-skill-do-i-need">Which skill?</a> &ensp;·&ensp;
   <a href="#the-workflow">The workflow</a> &ensp;·&ensp;
   <a href="#to-epics">To Epics</a> &ensp;·&ensp;
@@ -20,9 +21,9 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-38bdf8.svg?style=flat-square" alt="License: MIT"></a>
-  <a href="#skills-at-a-glance"><img src="https://img.shields.io/badge/skills-6-6fd3ff.svg?style=flat-square" alt="Skills: 6"></a>
+  <a href="#skills-at-a-glance"><img src="https://img.shields.io/badge/skills-7-6fd3ff.svg?style=flat-square" alt="Skills: 7"></a>
   <a href="https://github.com/vercel-labs/skills"><img src="https://img.shields.io/badge/install-npx%20skills-0d1b2e.svg?style=flat-square" alt="Install with npx skills"></a>
-  <img src="https://img.shields.io/badge/works%20with-Claude%20Code-f59e0b.svg?style=flat-square" alt="Works with Claude Code">
+  <img src="https://img.shields.io/badge/works%20with-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20OpenCode-f59e0b.svg?style=flat-square" alt="Works with Claude Code, Codex, and OpenCode">
 </p>
 
 <br>
@@ -40,7 +41,7 @@ AI agents write code faster than anyone can check it, and docs faster than anyon
 npx skills add ITZSHOAIB/dev-skills -g
 ```
 
-That installs all six skills globally, plus `cold-review` as an alias for `guided-review`. Start a new agent session afterwards so they are picked up.
+That installs all seven skills globally, plus `cold-review` as an alias for `guided-review`. Start a new agent session afterwards so they are picked up.
 
 <details>
 <summary><b>Install one skill, install per project, update, list, or remove</b></summary>
@@ -56,6 +57,19 @@ That installs all six skills globally, plus `cold-review` as an alias for `guide
 | Remove a skill | `npx skills remove guided-review -g` |
 
 </details>
+
+### Works with
+
+The skills are plain Markdown and Node scripts, so any agent that reads [Agent Skills](https://agentskills.io) can run them. Every skill except `pr` runs only when you ask, never on its own.
+
+| Agent | Run a skill | Tested |
+|---|---|---|
+| Claude Code | `/ship #42` | All skills |
+| Codex | `$ship #42` | `pr`, `guided-review` |
+| OpenCode | `/ship #42` | `pr`, `guided-review` |
+| Antigravity | its skills menu | Not yet |
+
+`cold-docs`, `cold-walkthrough`, and the cold, security, and verify lenses of `guided-review` start fresh subagents. Without subagents, `guided-review` runs those lenses inline and the cold skills stop and say so. The examples below use `/`; in Codex, type `$` instead.
 
 ---
 

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Cold Walkthrough"
+  short_description: "Fresh testers install and use the product from its docs"
+policy:
+  allow_implicit_invocation: false

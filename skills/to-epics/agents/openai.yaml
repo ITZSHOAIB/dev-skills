@@ -1,0 +1,5 @@
+interface:
+  display_name: "To Epics"
+  short_description: "Turn a plan into a few domain epics with checklist slices"
+policy:
+  allow_implicit_invocation: false

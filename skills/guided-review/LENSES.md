@@ -9,7 +9,7 @@ Read every changed file and look for:
 - **Correctness**: logic errors, wrong conditions, unhandled empty, null, or error cases, races, resource leaks, broken callers of a changed signature.
 - **Tests**: changed behaviour with no test that would fail without it, or tests that assert nothing about the change.
 - **Claims**: the mode file's claims check.
-- **Repo rules**: anything the diff breaks in `AGENTS.md`, `CLAUDE.md`, or `CONTRIBUTING.md`, cited by rule.
+- **Repo rules**: anything the diff breaks in `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, or `CONTRIBUTING.md`, cited by rule.
 - **Easy to miss**: CI workflows (`pull_request_target`, token permissions), migrations (rollback, and deploy order between code and schema), dependency bumps (install scripts, breaking changes).
 
 ## history (tier 1 and up, inline)
