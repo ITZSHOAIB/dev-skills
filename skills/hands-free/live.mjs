@@ -112,6 +112,8 @@ if (cmd === "start") {
   spawn(process.execPath, [path.join(dir, "server.mjs")], { detached: true, stdio: "ignore", windowsHide: true }).unref();
   execFileSync("tailscale", ["serve", "--bg", `--https=${HTTPS_PORT}`, `http://127.0.0.1:${state.port}`], { stdio: "ignore" });
   for (let i = 0; i < 20 && !(await alive(state)); i++) await new Promise((r) => setTimeout(r, 150));
+  // The voice takes a few seconds to load; a question asked before then is read in the phone's voice.
+  for (let i = 0; i < 120 && !(await call(state, "GET", "/voice").catch(() => ({}))).ready; i++) await new Promise((r) => setTimeout(r, 500));
   console.log(state.url);
 } else if (cmd === "ask") {
   need();
