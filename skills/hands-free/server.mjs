@@ -54,8 +54,10 @@ function push(kind, text) {
   fs.appendFileSync(transcript, `${label} ${text}\n\n`);
 }
 
+// A question reaches the page only once its first clip is made, so the page never waits on the voice.
+const onPhone = () => (current?.shown ? current : null);
 function broadcast() {
-  const data = `data: ${JSON.stringify({ current, log })}\n\n`;
+  const data = `data: ${JSON.stringify({ current: onPhone(), log })}\n\n`;
   for (const res of pages) res.write(data);
 }
 
@@ -87,6 +89,7 @@ const worker = haveModels
     { windowsHide: true, env: { ...process.env, HANDS_FREE_VOICE: VOICE, KOKORO_DIR: models } })
   : null;
 const replies = []; // resolvers, in request order: the worker answers one line per request
+let voiceReady = !worker; // live.mjs start waits for this, so the first question is in this voice
 let buffered = "";
 if (worker) {
   worker.stdout.on("data", (d) => {
@@ -95,13 +98,14 @@ if (worker) {
     while ((i = buffered.indexOf("\n")) >= 0) {
       const line = buffered.slice(0, i).trim();
       buffered = buffered.slice(i + 1);
-      if (line === "ready") continue;
+      // The first clip after loading is slow, so make a throwaway one before calling the voice ready.
+      if (line === "ready") { setImmediate(() => tts("Ready.").catch(() => {}).finally(() => { voiceReady = true; })); continue; }
       replies.shift()?.(line === "ok");
     }
   });
   worker.stderr.on("data", (d) => fs.appendFileSync(path.join(home, "tts-errors.log"), `${new Date().toISOString()} ${d}`));
-  worker.on("error", () => {}); // no uv: same as no models
-  worker.on("exit", () => { while (replies.length) replies.shift()(false); });
+  worker.on("error", () => { voiceReady = true; }); // no uv: same as no models
+  worker.on("exit", () => { voiceReady = true; while (replies.length) replies.shift()(false); });
   process.on("exit", () => worker.kill());
 }
 
@@ -132,10 +136,18 @@ const speakable = (md) => md
 
 function activate(q) {
   current = q;
-  push("ask", (q.from ? `[${q.from}] ` : "") + (q.rec ? `${q.question} (recommended: ${q.rec})` : q.question));
-  prefetch(q.rec ? `${speakable(q.question)} I recommend: ${speakable(q.rec)}` : speakable(q.question));
-  alert(speakable(q.question));
-  broadcast();
+  const spoken = q.rec ? `${speakable(q.question)} I recommend: ${speakable(q.rec)}` : speakable(q.question);
+  prefetch(spoken);
+  const show = () => {
+    if (current !== q || q.shown) return;
+    q.shown = true;
+    push("ask", (q.from ? `[${q.from}] ` : "") + (q.rec ? `${q.question} (recommended: ${q.rec})` : q.question));
+    alert(speakable(q.question));
+    broadcast();
+  };
+  // Without a voice the first clip fails at once; a stuck one gives up after 20 seconds.
+  tts(sentences(spoken)[0] ?? "").catch(() => {}).finally(show);
+  setTimeout(show, 20000).unref();
 }
 
 function body(req) {
@@ -188,7 +200,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && url.pathname === "/events" && pageOk) {
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
     pages.add(res);
-    res.write(`data: ${JSON.stringify({ current, log })}\n\n`);
+    res.write(`data: ${JSON.stringify({ current: onPhone(), log })}\n\n`);
     const ping = setInterval(() => res.write(": ping\n\n"), 20000);
     req.on("close", () => { clearInterval(ping); pages.delete(res); });
     return;
@@ -224,6 +236,7 @@ const server = http.createServer(async (req, res) => {
     else activate(q);
     return send(res, 200, { id: q.id });
   }
+  if (req.method === "GET" && url.pathname === "/voice" && agentOk) return send(res, 200, { ready: voiceReady });
   if (req.method === "GET" && url.pathname === "/wait" && agentOk) {
     const id = url.searchParams.get("id");
     const ms = Number(url.searchParams.get("ms") || 240000);

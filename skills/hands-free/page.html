@@ -428,7 +428,7 @@ function speak(text, then) {
     if (!live()) return;
     if (i >= parts.length) return done();
     clearTimeout(late);
-    late = setTimeout(fallback, i === 0 ? 2500 : 4000);
+    late = setTimeout(fallback, 10000); // the server makes clips ahead, so this only catches a stuck one
     audio.src = `/tts?t=${token}&text=${encodeURIComponent(parts[i])}`;
     audio.play().catch((e) => e.name !== "AbortError" && fallback());
   };
