@@ -16,12 +16,13 @@
   <a href="#guided-review">Guided Review</a> &ensp;·&ensp;
   <a href="#cold-docs">Cold Docs</a> &ensp;·&ensp;
   <a href="#cold-walkthrough">Cold Walkthrough</a> &ensp;·&ensp;
+  <a href="#hands-free">Hands-free</a> &ensp;·&ensp;
   <a href="#faq">FAQ</a>
 </p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-38bdf8.svg?style=flat-square" alt="License: MIT"></a>
-  <a href="#skills-at-a-glance"><img src="https://img.shields.io/badge/skills-7-6fd3ff.svg?style=flat-square" alt="Skills: 7"></a>
+  <a href="#skills-at-a-glance"><img src="https://img.shields.io/badge/skills-8-6fd3ff.svg?style=flat-square" alt="Skills: 8"></a>
   <a href="https://github.com/vercel-labs/skills"><img src="https://img.shields.io/badge/install-npx%20skills-0d1b2e.svg?style=flat-square" alt="Install with npx skills"></a>
   <img src="https://img.shields.io/badge/works%20with-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20OpenCode-f59e0b.svg?style=flat-square" alt="Works with Claude Code, Codex, and OpenCode">
 </p>
@@ -41,7 +42,7 @@ AI agents write code faster than anyone can check it, and docs faster than anyon
 npx skills add ITZSHOAIB/dev-skills -g
 ```
 
-That installs all seven skills globally, plus `cold-review` as an alias for `guided-review`. Start a new agent session afterwards so they are picked up.
+That installs all eight skills globally, plus `cold-review` as an alias for `guided-review`. Start a new agent session afterwards so they are picked up.
 
 <details>
 <summary><b>Install one skill, install per project, update, list, or remove</b></summary>
@@ -96,6 +97,7 @@ The skills choose no models. Each setting lives with whatever already owns it:
 | **Review someone else's PR** and want to make the calls yourself | [Guided Review](#guided-review) | `/guided-review <PR URL>` |
 | **Change docs**, or wonder if they make sense to a newcomer | [Cold Docs](#cold-docs) | `/cold-docs <docs URL or folder>` |
 | **Cut a release**, or change install, scaffolding, the CLI or its errors | [Cold Walkthrough](#cold-walkthrough) | `/cold-walkthrough <docs URL or package>` |
+| **Step away from the desk** and answer the agent's questions by voice | [Hands-free](#hands-free) | `/hands-free`, then `/ship #42` |
 
 ---
 
@@ -140,6 +142,7 @@ The goldfish sees the code, the docs, or the product, and nothing about why they
 | [`guided-review`](#guided-review) | A PR or your branch | Read; fixes your branch with approval | Low to high, by tier | Reviewing any PR, or before merging your own |
 | [`cold-docs`](#cold-docs) | Documentation | Read | Low | On any docs change |
 | [`cold-walkthrough`](#cold-walkthrough) | A whole product | Read and run | High | Before a release |
+| [`hands-free`](#hands-free) | Any task that asks you things | Runs a local page on your tailnet | Minimal | When you're away from the screen but can talk |
 
 ---
 
@@ -412,6 +415,33 @@ flowchart LR
 | **Finds** | Missing steps, contradictions, undefined terms | Those, plus failing commands, unhelpful errors, and whether a coding agent succeeds |
 
 </details>
+
+---
+
+## Hands-free
+
+> Answer your agent from your phone, out loud.
+
+Hands-free moves a session's questions from the chat to a page on your phone. The agent reads each question aloud with its recommendation; you tap the mic and answer, or type. Questions from a second session wait their turn, labelled with the task that asks. With the page closed, an alert buzzes for each new question.
+
+```text
+/hands-free                                then /ship #42 as the next message
+/hands-free                                as your reply to a question ship asked in chat
+/hands-free grill me on the cache design   any task that doesn't need another slash command
+```
+
+It never starts on its own: you choose it per session, so `/ship` alone still asks in chat. It changes only where questions go, not what gets asked. Approvals come to the phone as well, such as the decisions comment `ship` wants to post. Say "back to chat" to stop.
+
+| Part | What it does |
+|---|---|
+| **Page** | Shows the question as formatted text, reads it aloud, and takes your answer by voice or typing. |
+| **Link** | Served on your tailnet with `tailscale serve`. The link stays the same between sessions, so the installed app keeps working. |
+| **Alerts** | Web Push to the installed app, through Chrome's push service, so an alert arrives even when the page is closed. |
+| **Voice** | The [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) neural voice runs on your machine when it's set up; otherwise the phone's own voice reads. |
+
+State lives in `~/.hands-free` (or `HANDS_FREE_HOME`): the link token, push keys, and a transcript of each session. `HANDS_FREE_VOICE` picks the Kokoro voice (default `af_heart`).
+
+**Needs:** `node` and [Tailscale](https://tailscale.com) on this machine with MagicDNS and HTTPS certificates on, and Chrome on Android on the same tailnet. On first start it installs `web-push` into `~/.hands-free`. For the neural voice, also [`uv`](https://docs.astral.sh/uv/) and `kokoro-v1.0.onnx` plus `voices-v1.0.bin` from the [kokoro-onnx model files](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0) in `~/.cache/kokoro-onnx` (or `KOKORO_DIR`).
 
 ---
 

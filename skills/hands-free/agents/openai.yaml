@@ -1,0 +1,5 @@
+interface:
+  display_name: "Hands-free"
+  short_description: "Answer the agent's questions by voice on your phone"
+policy:
+  allow_implicit_invocation: false
