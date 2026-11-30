@@ -142,7 +142,9 @@ function open(key) {
   sheet.querySelector("[data-close]")?.focus();
 }
 // On refresh an open detail shows the fresh data, with focus back on the same control.
+// If its card left the board, close the detail rather than leave old data showing.
 function reopen() {
+  if (!byKey("template[data-detail]", opener)) return sheet.close();
   const f = document.activeElement, copy = f?.dataset?.copy, href = f?.getAttribute?.("href");
   open(opener);
   const again = [...sheet.querySelectorAll("[data-copy], a[href]")].find((el) => (copy && el.dataset.copy === copy) || (href && el.getAttribute("href") === href));
@@ -182,8 +184,16 @@ setInterval(async () => {
 </html>
 `;
 
+// Answer only names that mean this machine: a rebound DNS name pointing at 127.0.0.1 gets nothing.
+// tailscale serve passes the tailnet name through as Host.
+const ownHost = (host = "") => /^(127\.0\.0\.1|localhost|[a-z0-9-]+\.[a-z0-9-]+\.ts\.net)(:\d+)?$/i.test(host);
+
 export function factoryServer(sources = liveSources) {
   return http.createServer(async (req, res) => {
+    if (!ownHost(req.headers.host)) {
+      res.writeHead(403, { "content-type": "text/plain" });
+      return res.end("Factory answers only on this machine and its tailnet name.\n");
+    }
     if (req.method !== "GET" && req.method !== "HEAD") {
       res.writeHead(405, { allow: "GET, HEAD", "content-type": "text/plain" });
       return res.end("Factory is read-only.\n");

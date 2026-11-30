@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import http from "node:http";
 import { factoryServer, withTimes } from "./server.mjs";
 
 async function listen(sources) {
@@ -84,6 +85,20 @@ test("a source that fails shows as a note, and the rest still renders", async (t
   assert.match(html, /\/ship #12/);
   assert.match(html, /Couldn't read the orchestration inbox/);
   assert.match(html, /class="fy-warn"/);
+});
+
+// fetch can't set Host, so ask with node:http.
+const status = (base, host) => new Promise((resolve, reject) => {
+  const { hostname, port } = new URL(base);
+  http.get({ hostname, port, path: "/board", headers: { host } }, (res) => (res.resume(), resolve(res.statusCode))).on("error", reject);
+});
+
+test("only this machine's and the tailnet's names are answered, against DNS rebinding", async (t) => {
+  const s = await listen({ worktrees: async () => [] });
+  t.after(s.close);
+  const port = new URL(s.base).port;
+  for (const host of ["evil.example", `evil.example:${port}`, "127.0.0.1.evil.example", "ts.net.evil.example"]) assert.equal(await status(s.base, host), 403, host);
+  for (const host of [`127.0.0.1:${port}`, `localhost:${port}`, "localhost", "mama-ka-pc.tail3c0941.ts.net", "Mama-Ka-PC.tail3c0941.ts.net:8477"]) assert.equal(await status(s.base, host), 200, host);
 });
 
 test("unknown paths are 404", async (t) => {
