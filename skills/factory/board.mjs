@@ -1,8 +1,10 @@
-// Turns what Orca, its inbox and hands-free report into four lifecycle lanes of cards, and renders them as a kanban.
+// Turns what Orca, its inbox, hands-free and GitHub's epics report into four lifecycle lanes of cards, and renders them as a kanban.
 // Pure: server.mjs gathers the data on each request and passes it in.
 // The markup and STYLES are scoped under .fy.
 
 const WAITING = new Set(["blocked", "waiting"]);
+const STALE_MS = 60 * 60000;
+const IN_FLIGHT = new Set(["ready-for-agent", "agent-building"]);
 const escape = (text) => String(text ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const oneLine = (text, max = 220) => {
   const s = String(text ?? "").replace(/\s+/g, " ").trim();
@@ -49,7 +51,25 @@ function worktreeFor(from, live) {
   return hits.length === 1 ? hits[0] : null;
 }
 
-export function board({ worktrees = [], inbox = [], handsFree = null, reviewPage = () => null } = {}) {
+// The position of an epic's first unticked slice, counting every checkbox in its body; null when all are ticked.
+function nextSlice(body) {
+  const boxes = [...String(body ?? "").matchAll(/^\s*[-*] \[([ xX])\]/gm)];
+  const i = boxes.findIndex((m) => m[1] === " ");
+  return i < 0 ? null : i + 1;
+}
+
+// An epic is due when a slice is left and nothing is in flight: no agent label, no open `Part of #<epic>` PR in its repo.
+function dueEpics({ issues = [], prs = [] } = {}) {
+  return issues.flatMap((e) => {
+    const n = nextSlice(e.body);
+    if (!n || (e.labels ?? []).some((l) => IN_FLIGHT.has(l.name))) return [];
+    const part = new RegExp(`\\bPart of #${e.number}(?!\\d)`, "i");
+    if (prs.some((p) => p.repository?.nameWithOwner === e.repository?.nameWithOwner && part.test(p.body ?? ""))) return [];
+    return [{ ...e, slice: n }];
+  });
+}
+
+export function board({ worktrees = [], inbox = [], handsFree = null, epics = null, reviewPage = () => null, now = Date.now() } = {}) {
   const reply = [], review = [], working = [], tidy = [];
   const live = worktrees.filter((w) => !w.isArchived);
   const base = (w) => {
@@ -77,7 +97,9 @@ export function board({ worktrees = [], inbox = [], handsFree = null, reviewPage
         // What it asked is the thing to act on; the task it's on is secondary.
         reply.push({ ...base(w), key, lane: "reply", kind: "agent", status: capital(a.state), title: said || task, task: said ? task : "", since: a.stateStartedAt ?? null });
       } else if (a.state === "working") {
-        working.push({ ...base(w), key, lane: "working", kind: "agent", status: "Working", title: task, message: said, since: a.stateStartedAt ?? null });
+        // updatedAt moves while an agent works; the worktree's lastActivityAt does not.
+        const stale = a.updatedAt != null && now - a.updatedAt >= STALE_MS;
+        working.push({ ...base(w), key, lane: "working", kind: "agent", status: stale ? "Stale" : "Working", stale, idle: a.updatedAt ?? null, title: task, message: said, since: a.stateStartedAt ?? null });
       }
     }
     const p = w.linkedPR;
@@ -104,11 +126,17 @@ export function board({ worktrees = [], inbox = [], handsFree = null, reviewPage
       title: oneLine(handsFree.question, 400), task: handsFree.from || "", since: time(handsFree.since) });
   }
 
-  // Longest wait first; undated last. Working: failing checks first. Tidy: newest first.
+  for (const e of dueEpics(epics ?? {})) {
+    reply.push({ ...base({ repo: e.repository?.name ?? "GitHub", displayName: `epic #${e.number}` }), issue: { number: e.number, url: e.url },
+      key: `epic:${e.repository?.nameWithOwner}#${e.number}`, lane: "reply", kind: "epic", status: "Next slice",
+      title: `Slice ${e.slice} of #${e.number} is next: shape it, or label it if shaped`, task: oneLine(e.title, 120), since: time(e.updatedAt) });
+  }
+
+  // Longest wait first; undated last. Working: stale first, then failing checks. Tidy: newest first.
   const waited = (a, b) => (a.since ?? Infinity) - (b.since ?? Infinity);
   reply.sort(waited);
   review.sort(waited);
-  working.sort((a, b) => !!b.pr?.sum?.failed - !!a.pr?.sum?.failed || waited(a, b));
+  working.sort((a, b) => b.stale - a.stale || !!b.pr?.sum?.failed - !!a.pr?.sum?.failed || waited(a, b));
   tidy.sort((a, b) => (b.since ?? -Infinity) - (a.since ?? -Infinity));
   return { reply, review, working, tidy };
 }
@@ -137,6 +165,7 @@ function action(c) {
   const link = (label, href, hint = "") => ({ label, href, hint });
   if (c.kind === "hands-free") return { hint: "It is on your phone in hands-free. Answer it there." };
   if (c.kind === "question") return c.taskId ? { label: "Copy task ID", copy: c.taskId, hint: "Answer it from the coordinator's Orca terminal." } : { hint: "Answer it from the coordinator's Orca terminal." };
+  if (c.kind === "epic") return link(`Open epic #${c.issue.number}`, c.issue.url, "Shape the slice, or label it ready-for-agent if it is shaped already.");
   if (c.kind === "agent" && c.lane === "reply") return { label: "Copy worktree name", copy: c.worktree, hint: "Reply in the agent's Orca terminal." };
   if (c.lane === "review") return c.review ? link("Open guided review", c.review) : link(`Open PR #${c.pr.number}`, c.pr.url);
   if (c.lane === "tidy") return link(`Open PR #${c.pr.number}`, c.pr.url, `${c.status}. Remove the worktree in Orca when you're done with it.`);
@@ -151,7 +180,8 @@ const WHERE = { reply: "waiting ", review: "ready for ", working: "working for "
 function detail(c, now) {
   const L = LANE[c.lane], act = action(c);
   const tag = L.name === c.status ? escape(c.status) : `${escape(L.name)} · ${escape(c.status)}`;
-  const when = c.since == null ? "" : ` · ${WHERE[c.lane]}${age(c.since, now, true)}${c.lane === "tidy" ? " ago" : ""}`;
+  const when = (c.since == null ? "" : ` · ${WHERE[c.lane]}${age(c.since, now, true)}${c.lane === "tidy" ? " ago" : ""}`)
+    + (c.stale ? ` · no activity for ${age(c.idle, now, true)}` : "");
   const links = [c.pr && `<a href="${escape(c.pr.url)}">PR #${escape(c.pr.number)}</a>`, c.issue && `<a href="${escape(c.issue.url)}">Issue #${escape(c.issue.number)}</a>`,
     c.review && `<a href="${escape(c.review)}">Guided review</a>`].filter(Boolean).join("");
   const button = act.href ? `<a class="fy-btn primary" href="${escape(act.href)}">${escape(act.label)}</a>`
@@ -168,7 +198,7 @@ ${links ? `<p class="fy-links">${links}</p>` : ""}
 }
 
 function card(c, now) {
-  const foot = [c.lane === "reply" ? `<span class="fy-who">${escape(c.status)}</span>` : "", c.pr ? `<span>PR #${escape(c.pr.number)}</span>` : "", checks(c)].join("");
+  const foot = [c.lane === "reply" ? `<span class="fy-who">${escape(c.status)}</span>` : "", c.stale ? `<span class="fy-stale">Stale</span>` : "", c.pr ? `<span>PR #${escape(c.pr.number)}</span>` : "", checks(c)].join("");
   const when = age(c.since, now);
   return `<li><button type="button" class="fy-card" data-key="${escape(c.key)}" aria-haspopup="dialog">
 <span class="fy-top1"><span class="fy-mono">${escape(c.repo)} / ${escape(c.worktree)}</span>${when ? `<span class="fy-age"><span class="fy-sr">for </span>${when}</span>` : ""}</span>
@@ -296,6 +326,7 @@ export const STYLES = `
 .fy-t { font-weight: 500; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .fy-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; color: var(--fy-muted); font-size: 12px; }
 .fy-who { color: var(--fy-reply); font-weight: 500; }
+.fy-stale { padding: 0 6px; border-radius: 4px; background: var(--fy-reply-bg); color: var(--fy-reply); font-weight: 500; }
 .fy-empty { display: grid; place-items: center; text-align: center; padding: 28px 16px; color: var(--fy-faint); font-size: 13px; border: 1px dashed var(--fy-border-strong); border-radius: 10px; }
 @media (min-width: 900px) {
   .fy-tabs { display: none; }

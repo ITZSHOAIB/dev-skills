@@ -159,6 +159,46 @@ test("cards carry their state, when it began, the PR's check counts and a stable
   assert.equal(c.key, board({ worktrees: [wt({ linkedPR: pr({ state: "open" }), agents: [agent({ stateStartedAt: 9, paneKey: "p1" })] })] }).working[0].key);
 });
 
+const epic = (over = {}) => ({
+  number: 5, title: "Epic: payoff", url: "https://github.com/me/app/issues/5", repository: { name: "app", nameWithOwner: "me/app" },
+  labels: [{ name: "epic" }], updatedAt: "1970-01-01T00:00:02Z", body: "## Slices\n- [x] **One**\n- [x] **Two**\n- [ ] **Three**\n- [ ] **Four**\n", ...over,
+});
+const dueOf = (epics, prs = []) => board({ epics: { issues: epics, prs } }).reply.filter((c) => c.kind === "epic");
+
+test("an epic with an unticked slice and nothing in flight gets a card naming its next slice", () => {
+  const [c] = dueOf([epic()]);
+  assert.equal(c.lane, "reply");
+  assert.equal(c.title, "Slice 3 of #5 is next: shape it, or label it if shaped");
+  assert.equal(c.repo, "app");
+  assert.deepEqual(c.issue, { number: 5, url: "https://github.com/me/app/issues/5" });
+  assert.equal(c.since, 2000);
+});
+
+test("an epic labelled ready-for-agent or agent-building gets no card", () => {
+  for (const name of ["agent-building", "ready-for-agent"]) assert.equal(dueOf([epic({ labels: [{ name: "epic" }, { name }] })]).length, 0, name);
+});
+
+test("an epic with an open Part of #<epic> PR in the same repo gets no card", () => {
+  const pr = (repo, body) => ({ number: 9, body, repository: { name: repo.split("/")[1], nameWithOwner: repo } });
+  assert.equal(dueOf([epic()], [pr("me/app", "Part of #5\n\n## Summary")]).length, 0);
+  assert.equal(dueOf([epic()], [pr("me/site", "Part of #5")]).length, 1, "another repo's #5");
+  assert.equal(dueOf([epic()], [pr("me/app", "Part of #52")]).length, 1, "a different epic");
+});
+
+test("an epic with every slice ticked, or no slices, gets no card", () => {
+  assert.equal(dueOf([epic({ body: "- [x] One\n- [X] Two" }), epic({ number: 6, body: "## Outcome\nNo list." })]).length, 0);
+});
+
+test("a working agent idle for 60 minutes or more is stale, and stale agents come first", () => {
+  const now = 100 * 60000;
+  const b = board({ now, worktrees: [
+    wt({ displayName: "fresh", agents: [agent({ stateStartedAt: 0, updatedAt: now - 59 * 60000 })] }),
+    wt({ displayName: "stuck", agents: [agent({ stateStartedAt: 1, updatedAt: now - 61 * 60000 })] }),
+  ] });
+  assert.deepEqual(b.working.map((c) => [c.worktree, c.stale]), [["stuck", true], ["fresh", false]]);
+  assert.equal(b.working[0].status, "Stale");
+});
+
 // Rendering
 
 const busy = () => board({
@@ -244,4 +284,18 @@ test("render filters to one repo, keeping a chip per repo with a dot where someo
   assert.match(html, /<a class="fy-chip" href="\?repo=site" aria-current="true">[\s\S]*?fy-dot reply[\s\S]*?site <b>1<\/b>/);
   assert.match(html, /Go ahead\?/);
   assert.doesNotMatch(html, /Ship it\?/);
+});
+
+test("render shows a due epic's card with a link to the epic", () => {
+  const html = render(board({ epics: { issues: [epic()], prs: [] } }), { now: 0 });
+  assert.match(html, /Slice 3 of #5 is next/);
+  assert.match(html, /class="fy-btn primary" href="https:\/\/github.com\/me\/app\/issues\/5">Open epic #5/);
+});
+
+test("render tags a stale agent in words, not colour alone", () => {
+  const now = 100 * 60000;
+  const html = render(board({ now, worktrees: [wt({ agents: [agent({ updatedAt: 0 })] })] }), { now });
+  assert.match(html, /class="fy-card"[\s\S]*?<span class="fy-stale">Stale<\/span>/);
+  assert.match(html, /Working · Stale/);
+  assert.match(html, /no activity for 1 h/);
 });
