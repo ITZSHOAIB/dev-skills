@@ -171,7 +171,7 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === "GET" && url.pathname === "/" && pageOk) {
     const links = await otherPages("Hands-free", req.headers.host).catch(() => []);
-    const nav = links.length ? `<nav class="pages">Also running: ${pageLinks(links)}</nav>` : '<nav class="pages" hidden></nav>';
+    const nav = links.length ? `<nav class="pages">Also running: ${pageLinks(links)}</nav>` : "";
     res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
     return res.end(page().replace("<!-- pages -->", nav));
   }

@@ -48,12 +48,13 @@ test("GET /pending needs the agent key", async (t) => {
   assert.equal((await s.call("GET", "/pending", undefined, "wrong")).status, 404);
 });
 
-// Which pages run depends on this machine, so check the shape: links to the others, or an empty hidden nav.
-test("the page links the other pages that are running, and hides the links when none is", async (t) => {
+// Which pages run depends on this machine, so check the shape: links to the others, or no nav at all
+// (a hidden one would still take its padding, since .pages sets display).
+test("the page links the other pages that are running, and leaves the nav out when none is", async (t) => {
   const s = await start();
   t.after(s.stop);
-  const [, hidden, links] = /<nav class="pages"( hidden)?>(.*?)<\/nav>/.exec(await s.page()) ?? [];
-  assert.notEqual(links, undefined, "the page has no pages nav");
-  if (hidden) assert.equal(links, "");
-  else assert.match(links, /^Also running: (<a href="[^"]+">(Guided review|Factory)<\/a>)+$/);
+  const html = await s.page();
+  assert.ok(!html.includes("<!-- pages -->"), "the placeholder is left in the page");
+  const navs = html.match(/<nav class="pages"[^>]*>.*?<\/nav>/g) ?? [];
+  for (const nav of navs) assert.match(nav, /^<nav class="pages">Also running: (<a href="[^"]+">(Guided review|Factory)<\/a>)+<\/nav>$/);
 });
