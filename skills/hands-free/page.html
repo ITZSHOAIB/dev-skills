@@ -53,6 +53,8 @@
   .pill { white-space: nowrap; display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px 6px 10px; border-radius: 999px;
     background: var(--surface); border: 1px solid var(--line); font-size: .82rem; font-weight: 600; color: var(--muted);
     transition: color .25s, background-color .25s, border-color .25s; }
+  .pages { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 0 16px 6px; font-size: .82rem; color: var(--muted); }
+  .pages a { color: var(--muted); text-underline-offset: 3px; }
   .pill > span[aria-hidden] { place-items: center; width: 16px; height: 16px; }
   .pill svg { width: 16px; height: 16px; }
   .pill .p-dot, .pill .p-spin, .pill .p-bars, .pill .p-off, .pill .p-ok { display: none; }
@@ -281,6 +283,7 @@
       <span id="statusText">Ready</span>
     </div>
   </header>
+  <!-- pages -->
 
   <main>
     <section id="welcome" class="view welcome">
