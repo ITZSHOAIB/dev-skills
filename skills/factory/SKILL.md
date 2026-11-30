@@ -12,7 +12,7 @@ One page answers "what's going on where, and what needs me?" across every Orca w
 
 ## Start
 
-Run `node <skill dir>/factory.mjs start`. It reuses a running server, so running it again is safe. Give the human the URL it prints, and any line before it that explains why the page is only on this machine.
+Run `node <skill dir>/factory.mjs start`. It reuses a running server, so running it again is safe; the server restarts itself when its code changes. Give the human the URL it prints, and any line before it that explains why the page is only on this machine.
 
 ## Stop
 

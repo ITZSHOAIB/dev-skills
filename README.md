@@ -340,7 +340,7 @@ Pass a git ref, and optionally a spec. The cold read always runs here: where its
 
 <br>
 
-Each review is stored as `reviews/<slug>.html` inside the installed skill folder (git-ignored). `serve.mjs` serves an index of all of them on your Tailscale address, or `127.0.0.1` without Tailscale. `clean.mjs` deletes reviews of merged PRs and of branches that no longer exist, and runs at the start of every review. PR tests run in a throwaway worktree, so your checkout is untouched.
+Each review is stored as `reviews/<slug>.html` inside the installed skill folder (git-ignored). `serve.mjs` serves an index of all of them on your Tailscale address, or `127.0.0.1` without Tailscale, and restarts itself on the same port when its code changes, so a `git pull` takes effect without a manual restart. `clean.mjs` deletes reviews of merged PRs and of branches that no longer exist, and runs at the start of every review. PR tests run in a throwaway worktree, so your checkout is untouched.
 
 **Needs:** `node`, `git`, and the GitHub CLI (`gh`) for PRs. Subagents for the cold, security, and verify lenses. Tailscale and Orca are optional.
 
@@ -476,7 +476,7 @@ State lives in `~/.hands-free` (or `HANDS_FREE_HOME`): the link token, push keys
 
 > One page for every Orca worktree: what's running, and what needs you.
 
-Factory shows every Orca worktree on one page, on your desk or your phone. It reads Orca afresh on each request, refreshes every 10 seconds, and only reads: the server answers GET and nothing else.
+Factory shows every Orca worktree on one page, on your desk or your phone. It reads Orca afresh on each request, refreshes every 10 seconds, and only reads: the server answers GET and nothing else. When its code changes, after a `git pull` say, the server restarts itself on the same port.
 
 ```text
 /factory          start it, or get the link to the one already running
