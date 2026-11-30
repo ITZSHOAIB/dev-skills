@@ -82,7 +82,8 @@ async function stop() {
   console.log("Factory stopped.");
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+// Skills are installed as links; Node resolves the link for import.meta.url but not for argv[1].
+if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
   const cmd = process.argv[2];
   if (cmd === "start") await start();
   else if (cmd === "stop") await stop();

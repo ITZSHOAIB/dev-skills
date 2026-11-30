@@ -2,11 +2,13 @@
 // Serves reviews/: an index of all stored reviews at /, each page at /<slug>.html.
 // The one non-GET route, POST /<slug>/review, posts the page's approved findings to the PR as a /fix review.
 // Binds the Tailscale IPv4 address (tailnet only); falls back to 127.0.0.1 without Tailscale.
+// Restarts itself on the same port when one of this folder's .mjs files changes.
 import { execFile, execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { createServer } from "node:http";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { servesLatest } from "./reload.mjs";
 
 const skillReviews = join(dirname(fileURLToPath(import.meta.url)), "reviews");
 const escape = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -181,7 +183,8 @@ export function reviewServer({ reviews = skillReviews, gh = runGh } = {}) {
   });
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+// Skills are installed as links; Node resolves the link for import.meta.url but not for argv[1].
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href && servesLatest(import.meta.url)) {
   const address = host();
   const port = Number(process.argv[2] ?? 8765);
   reviewServer().listen(port, address, () => console.log(`http://${address}:${port}/`));

@@ -1,7 +1,64 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFile, spawn } from "node:child_process";
+import fs from "node:fs";
 import http from "node:http";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { cached, factoryServer, readEpics, withTimes } from "./server.mjs";
+
+const skill = path.dirname(fileURLToPath(import.meta.url));
+// The first line the server prints, or "" when it exits or stays silent.
+const firstLine = (child) => new Promise((resolve) => {
+  child.stdout.once("data", (d) => resolve(String(d).split(/\r?\n/)[0]));
+  child.once("exit", () => resolve(""));
+  setTimeout(() => resolve(""), 5000).unref();
+});
+const freePort = () => new Promise((resolve) => {
+  const s = net.createServer().listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => resolve(port)); });
+});
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const answer = (url) => fetch(url, { signal: AbortSignal.timeout(1000) }).then((r) => r.text(), () => null);
+const linked = () => {
+  const link = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "factory-")), "link");
+  fs.symlinkSync(skill, link, "junction");
+  return link;
+};
+
+// Skills are installed as links to their folder. Node resolves the link for import.meta.url but not for argv[1].
+test("server.mjs starts when run through a link to its folder", async (t) => {
+  const child = spawn(process.execPath, [path.join(linked(), "server.mjs"), "0"]);
+  t.after(() => child.kill());
+  assert.match(await firstLine(child), /^http:\/\/127\.0\.0\.1:\d+\/$/);
+});
+
+test("factory.mjs run through a link prints its usage", async () => {
+  const stderr = await new Promise((resolve) => execFile(process.execPath, [path.join(linked(), "factory.mjs")], (err, out, e) => resolve(e)));
+  assert.match(stderr, /Usage: node factory\.mjs start \| stop/);
+});
+
+// A server started before a git pull must not keep serving the old code.
+test("restarts on the same port when one of its .mjs files changes, and stops with the process that started it", async () => {
+  const copy = fs.mkdtempSync(path.join(os.tmpdir(), "factory-"));
+  fs.cpSync(skill, copy, { recursive: true });
+  const child = spawn(process.execPath, [path.join(copy, "server.mjs"), String(await freePort())]);
+  try {
+    const missing = (await firstLine(child)) + "missing";
+    assert.equal(await answer(missing), "not found\n");
+    const file = path.join(copy, "server.mjs");
+    fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace('end("not found\\n")', 'end("new code")'));
+    let text;
+    for (const end = Date.now() + 5000; Date.now() < end && text !== "new code"; await sleep(100)) text = await answer(missing);
+    assert.equal(text, "new code");
+    child.kill();
+    for (const end = Date.now() + 3000; Date.now() < end && text !== null; await sleep(100)) text = await answer(missing);
+    assert.equal(text, null, "the server outlived the process that started it");
+  } finally {
+    child.kill();
+  }
+});
 
 async function listen(sources) {
   const server = factoryServer(sources);
