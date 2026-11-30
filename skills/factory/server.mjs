@@ -1,5 +1,5 @@
 // Factory server: one read-only page of what runs where in Orca, and what needs the human.
-// Every request reads Orca, its inbox, hands-free and guided-review afresh; nothing is stored.
+// Every request reads Orca, its inbox, hands-free and guided-review afresh; only GitHub's epics are kept, for 5 minutes.
 // Binds 127.0.0.1 only; `tailscale serve` exposes it on the tailnet over HTTPS.
 // Restarts itself on the same port when one of this folder's .mjs files changes.
 import http from "node:http";
@@ -17,6 +17,8 @@ export const PROJECT = "https://github.com/users/ITZSHOAIB/projects/1";
 const REFRESH_MS = 10000;
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const run = promisify(execFile);
+const EPICS_MS = 5 * 60000;
+const gh = async (...args) => JSON.parse((await run("gh", args, { maxBuffer: 64 << 20, timeout: 30000, windowsHide: true })).stdout);
 const orca = async (...args) => JSON.parse((await run("orca", [...args, "--json"], { maxBuffer: 64 << 20, timeout: 20000, windowsHide: true })).stdout).result;
 
 // What the page reads. Tests pass their own; a missing source reads as empty.
@@ -35,6 +37,7 @@ export const liveSources = {
     const res = await fetch(`http://127.0.0.1:${state.port}/pending`, { headers: { "x-agent-key": state.agentKey }, signal: AbortSignal.timeout(2000) });
     return (await res.json()).current;
   },
+  epics: cached(EPICS_MS, () => readEpics(gh)),
   // guided-review stores reviews/<owner>-<repo>-pr-<n>.html next to this skill and serves them on :8765.
   reviewPage: async () => {
     const reviews = path.join(fs.realpathSync(dir), "..", "guided-review", "reviews");
@@ -50,13 +53,39 @@ export const liveSources = {
   },
 };
 
+// Open epics and open PRs across the signed-in user's repos, one search each. No gh reads as empty.
+export async function readEpics(gh) {
+  try {
+    const { login } = await gh("api", "user");
+    const [issues, prs] = await Promise.all([
+      gh("search", "issues", "--owner", login, "--label", "epic", "--state", "open", "--limit", "500", "--json", "number,title,body,labels,repository,url,updatedAt"),
+      gh("search", "prs", "--owner", login, "--state", "open", "--limit", "500", "--json", "number,body,repository"),
+    ]);
+    return { issues, prs };
+  } catch (e) {
+    if (e.code === "ENOENT") return null;
+    throw e;
+  }
+}
+
+// Keeps what read() gave for ms, so the 10-second refresh doesn't hit GitHub each time. A failure is kept for failMs.
+export function cached(ms, read, clock = Date.now, failMs = 60000) {
+  let until = -Infinity, value;
+  return () => {
+    if (clock() < until) return value;
+    until = clock() + ms;
+    value = read().catch((e) => { until = clock() + failMs; throw e; });
+    return value;
+  };
+}
+
 // Adds each message's sent time from the full listing, matched by id.
 export function withTimes(messages, full) {
   const at = new Map((full ?? []).map((m) => [m.id, m.created_at]));
   return messages.map((m) => (at.get(m.id) ? { ...m, createdAt: at.get(m.id) } : m));
 }
 
-const LABELS = { worktrees: "Orca's worktrees", inbox: "the orchestration inbox", handsFree: "hands-free", reviewPage: "guided-review" };
+const LABELS = { worktrees: "Orca's worktrees", inbox: "the orchestration inbox", handsFree: "hands-free", epics: "GitHub's epics", reviewPage: "guided-review" };
 
 async function sections(sources, repo) {
   const names = Object.keys(LABELS);
@@ -64,7 +93,7 @@ async function sections(sources, repo) {
   const data = Object.fromEntries(names.map((n, i) => [n, got[i].status === "fulfilled" ? got[i].value : null]));
   const warnings = names.filter((n, i) => got[i].status === "rejected")
     .map((n) => `<p class="fy-warn">Couldn't read ${LABELS[n]}, so it is missing below.</p>`);
-  const b = board({ worktrees: data.worktrees ?? [], inbox: data.inbox ?? [], handsFree: data.handsFree, reviewPage: data.reviewPage ?? (() => null) });
+  const b = board({ worktrees: data.worktrees ?? [], inbox: data.inbox ?? [], handsFree: data.handsFree, epics: data.epics, reviewPage: data.reviewPage ?? (() => null) });
   return warnings.join("\n") + render(b, { repo });
 }
 

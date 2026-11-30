@@ -7,7 +7,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { factoryServer, withTimes } from "./server.mjs";
+import { cached, factoryServer, readEpics, withTimes } from "./server.mjs";
 
 const skill = path.dirname(fileURLToPath(import.meta.url));
 // The first line the server prints, or "" when it exits or stays silent.
@@ -162,4 +162,41 @@ test("unknown paths are 404", async (t) => {
   const s = await listen({ worktrees: async () => [] });
   t.after(s.close);
   assert.equal((await fetch(`${s.base}/nope`)).status, 404);
+});
+
+test("the epics source searches the signed-in user's repos, once for epics and once for PRs, and reads as empty without gh", async () => {
+  const calls = [];
+  const gh = async (...args) => {
+    calls.push(args.slice(0, 2).join(" ") + (args.includes("--owner") ? ` ${args[args.indexOf("--owner") + 1]}` : ""));
+    return args[0] === "api" ? { login: "someone" } : args[1] === "issues" ? [{ number: 5 }] : [{ number: 9 }];
+  };
+  assert.deepEqual(await readEpics(gh), { issues: [{ number: 5 }], prs: [{ number: 9 }] });
+  assert.deepEqual(calls.sort(), ["api user", "search issues someone", "search prs someone"]);
+  const missing = async () => { throw Object.assign(new Error("spawn gh ENOENT"), { code: "ENOENT" }); };
+  assert.equal(await readEpics(missing), null);
+  await assert.rejects(readEpics(async () => { throw new Error("rate limited"); }));
+});
+
+test("a cached source reads again only after 5 minutes, and after a failure only after a minute", async () => {
+  let t = 0, reads = 0, fail = false;
+  const get = cached(5 * 60000, async () => { reads++; if (fail) throw new Error("down"); return reads; }, () => t);
+  assert.equal(await get(), 1);
+  t = 5 * 60000 - 1;
+  assert.equal(await get(), 1);
+  t = 5 * 60000;
+  fail = true;
+  await assert.rejects(get());
+  t += 60000 - 1;
+  await assert.rejects(get());
+  assert.equal(reads, 2, "a failure within the minute is not read again");
+  fail = false;
+  t += 1;
+  assert.equal(await get(), 3);
+});
+
+test("a due epic shows on the page under Waiting on you", async (t) => {
+  const epic = { number: 5, title: "E", url: "https://github.com/me/app/issues/5", repository: { name: "app", nameWithOwner: "me/app" }, labels: [], body: "- [ ] One" };
+  const s = await listen({ epics: async () => ({ issues: [epic], prs: [] }) });
+  t.after(s.close);
+  assert.match(await (await fetch(`${s.base}/board`)).text(), /Slice 1 of #5 is next/);
 });
