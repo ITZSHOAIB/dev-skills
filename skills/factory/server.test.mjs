@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
-import { factoryServer, withTimes } from "./server.mjs";
+import { cached, factoryServer, readEpics, withTimes } from "./server.mjs";
 
 async function listen(sources) {
   const server = factoryServer(sources);
@@ -105,4 +105,34 @@ test("unknown paths are 404", async (t) => {
   const s = await listen({ worktrees: async () => [] });
   t.after(s.close);
   assert.equal((await fetch(`${s.base}/nope`)).status, 404);
+});
+
+test("the epics source asks GitHub once for epics and once for PRs, and reads as empty without gh", async () => {
+  const calls = [];
+  const gh = async (...args) => (calls.push(args.slice(0, 2).join(" ")), args[1] === "issues" ? [{ number: 5 }] : [{ number: 9 }]);
+  assert.deepEqual(await readEpics(gh), { issues: [{ number: 5 }], prs: [{ number: 9 }] });
+  assert.deepEqual(calls.sort(), ["search issues", "search prs"]);
+  const missing = async () => { throw Object.assign(new Error("spawn gh ENOENT"), { code: "ENOENT" }); };
+  assert.equal(await readEpics(missing), null);
+  await assert.rejects(readEpics(async () => { throw new Error("rate limited"); }));
+});
+
+test("a cached source reads again only after 5 minutes, and not after a failure", async () => {
+  let t = 0, reads = 0, fail = false;
+  const get = cached(5 * 60000, async () => { reads++; if (fail) throw new Error("down"); return reads; }, () => t);
+  assert.equal(await get(), 1);
+  t = 5 * 60000 - 1;
+  assert.equal(await get(), 1);
+  t = 5 * 60000;
+  fail = true;
+  await assert.rejects(get());
+  fail = false;
+  assert.equal(await get(), 3);
+});
+
+test("a due epic shows on the page under Waiting on you", async (t) => {
+  const epic = { number: 5, title: "E", url: "https://github.com/me/app/issues/5", repository: { name: "app", nameWithOwner: "me/app" }, labels: [], body: "- [ ] One" };
+  const s = await listen({ epics: async () => ({ issues: [epic], prs: [] }) });
+  t.after(s.close);
+  assert.match(await (await fetch(`${s.base}/board`)).text(), /Slice 1 of #5 is next/);
 });
