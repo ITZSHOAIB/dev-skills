@@ -17,12 +17,13 @@
   <a href="#cold-docs">Cold Docs</a> &ensp;·&ensp;
   <a href="#cold-walkthrough">Cold Walkthrough</a> &ensp;·&ensp;
   <a href="#hands-free">Hands-free</a> &ensp;·&ensp;
+  <a href="#factory">Factory</a> &ensp;·&ensp;
   <a href="#faq">FAQ</a>
 </p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-38bdf8.svg?style=flat-square" alt="License: MIT"></a>
-  <a href="#skills-at-a-glance"><img src="https://img.shields.io/badge/skills-8-6fd3ff.svg?style=flat-square" alt="Skills: 8"></a>
+  <a href="#skills-at-a-glance"><img src="https://img.shields.io/badge/skills-9-6fd3ff.svg?style=flat-square" alt="Skills: 9"></a>
   <a href="https://github.com/vercel-labs/skills"><img src="https://img.shields.io/badge/install-npx%20skills-0d1b2e.svg?style=flat-square" alt="Install with npx skills"></a>
   <img src="https://img.shields.io/badge/works%20with-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20OpenCode-f59e0b.svg?style=flat-square" alt="Works with Claude Code, Codex, and OpenCode">
 </p>
@@ -42,7 +43,7 @@ AI agents write code faster than anyone can check it, and docs faster than anyon
 npx skills add ITZSHOAIB/dev-skills -g
 ```
 
-That installs all eight skills globally, plus `cold-review` as an alias for `guided-review`. Start a new agent session afterwards so they are picked up.
+That installs all nine skills globally, plus `cold-review` as an alias for `guided-review`. Start a new agent session afterwards so they are picked up.
 
 <details>
 <summary><b>Install one skill, install per project, update, list, or remove</b></summary>
@@ -98,6 +99,7 @@ The skills choose no models. Each setting lives with whatever already owns it:
 | **Change docs**, or wonder if they make sense to a newcomer | [Cold Docs](#cold-docs) | `/cold-docs <docs URL or folder>` |
 | **Cut a release**, or change install, scaffolding, the CLI or its errors | [Cold Walkthrough](#cold-walkthrough) | `/cold-walkthrough <docs URL or package>` |
 | **Step away from the desk** and answer the agent's questions by voice | [Hands-free](#hands-free) | `/hands-free`, then `/ship #42` |
+| **See what's running where** in Orca, and what needs you | [Factory](#factory) | `/factory` |
 
 ---
 
@@ -143,6 +145,7 @@ The goldfish sees the code, the docs, or the product, and nothing about why they
 | [`cold-docs`](#cold-docs) | Documentation | Read | Low | On any docs change |
 | [`cold-walkthrough`](#cold-walkthrough) | A whole product | Read and run | High | Before a release |
 | [`hands-free`](#hands-free) | Any task that asks you things | Runs a local page on your tailnet | Minimal | When you're away from the screen but can talk |
+| [`factory`](#factory) | Your Orca workspaces | Read only; runs a local page on your tailnet | Minimal | When several agents run at once |
 
 ---
 
@@ -445,6 +448,32 @@ It never starts on its own: you choose it per session, so `/ship` alone still as
 State lives in `~/.hands-free` (or `HANDS_FREE_HOME`): the link token, push keys, and a transcript of each session. `HANDS_FREE_VOICE` picks the Kokoro voice (default `af_heart`).
 
 **Needs:** `node` and [Tailscale](https://tailscale.com) on this machine with MagicDNS and HTTPS certificates on, and Chrome on Android on the same tailnet. On first start it installs `web-push` into `~/.hands-free`. For the neural voice, also [`uv`](https://docs.astral.sh/uv/) and `kokoro-v1.0.onnx` plus `voices-v1.0.bin` from the [kokoro-onnx model files](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0) in `~/.cache/kokoro-onnx` (or `KOKORO_DIR`).
+
+---
+
+## Factory
+
+> One page for every Orca worktree: what's running, and what needs you.
+
+Factory shows every Orca worktree on one page, on your desk or your phone. It reads Orca afresh on each request, refreshes every 10 seconds, and only reads: the server answers GET and nothing else.
+
+```text
+/factory          start it, or get the link to the one already running
+/factory stop     stop it
+```
+
+The page is a kanban board with four columns, one per stage of the work:
+
+| Column | Shows |
+|---|---|
+| **Waiting on you** | An agent waiting on input, an unanswered worker question, a hands-free question waiting. The question is the headline, and the item that has waited longest comes first. |
+| **Ready for review** | A draft PR with all checks passed |
+| **Working** | Each working agent with its task, last message, and PR checks. Failing checks come first. |
+| **Done, tidy up** | Worktrees whose PR is merged or closed |
+
+The top line says how many are waiting on you and the longest wait, for example "2 waiting on you · longest 1 h". Repo chips filter the board. On a phone the columns become tabs with big counts; swipe or tap to change column. Tap a card for its detail and its one action: open the guided review or PR, or copy a task ID or worktree name. Each card names the repo and worktree and links its PR, its issue, and its guided-review page when one is up. The link is `https://<machine>.<tailnet>.ts.net:8477/`, next to hands-free's 8470; without Tailscale the page is on `http://127.0.0.1:18477/` only.
+
+**Needs:** `node` and the `orca` CLI. [Tailscale](https://tailscale.com) with MagicDNS and HTTPS certificates on, for the phone link.
 
 ---
 
