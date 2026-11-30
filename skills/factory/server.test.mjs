@@ -100,6 +100,17 @@ test("GET /board serves just the board, for the page to refresh", async (t) => {
   assert.match(html, /\/ship #12/);
 });
 
+// The swipe itself needs a browser; this checks the page wires the tabs to the track on load and on every refresh.
+test("on a phone a lane tab scrolls its lane into view, and a swipe moves the pressed tab", async (t) => {
+  const s = await listen({ worktrees: async () => [working] });
+  t.after(s.close);
+  const html = await (await fetch(`${s.base}/`)).text();
+  assert.match(html, /const phone = matchMedia\("\(max-width: 719\.98px\)"\)/);
+  assert.match(html, /e\.target\.closest\("\.fy-ltab"\)/);
+  assert.match(html, /addEventListener\("scroll"/);
+  assert.equal(html.match(/\bwire\(\);/g)?.length, 2, "on load and after each refresh");
+});
+
 test("?repo= filters the board to one repo, on the page and on refresh", async (t) => {
   const other = { ...working, repo: "site", displayName: "site-3", agents: [{ state: "working", prompt: "/ship site#3" }] };
   const s = await listen({ worktrees: async () => [working, other] });

@@ -220,10 +220,12 @@ const busy = () => board({
 
 test("the summary row counts each lane, and the waiting count says the longest wait in amber", () => {
   const html = render(busy(), { now: 75 * 60000 });
-  const stats = [...html.matchAll(/<div class="fy-stat( wait)?"><b>(\d+)<\/b><span><svg[\s\S]*?<\/svg>([^<]+)/g)].map((m) => [m[3], Number(m[2]), !!m[1]]);
+  // Each tile is the same shape: the label on top, then the number, with the longest wait beside it on the same line.
+  const stats = [...html.matchAll(/<div class="fy-stat( wait)?"><span><svg[\s\S]*?<\/svg>([^<]+)<\/span><p><b>(\d+)<\/b>/g)].map((m) => [m[2], Number(m[3]), !!m[1]]);
   assert.deepEqual(stats, [["Wait on you", 2, true], ["Ready for review", 1, false], ["Working", 1, false], ["Done, tidy up", 0, false]]);
-  assert.match(html, /class="fy-stat wait"[\s\S]*?longest 1 h/);
-  assert.match(render(board({}), { now: 0 }), /<div class="fy-stat"><b>0<\/b>[\s\S]*?Wait on you/, "no amber at zero");
+  assert.match(html, /class="fy-stat wait"><span>[\s\S]*?<\/span><p><b>2<\/b><small>longest 1 h<\/small><\/p><\/div>/);
+  assert.match(render(board({}), { now: 0 }), /<div class="fy-stat"><span>[\s\S]*?Wait on you<\/span><p><b>0<\/b><\/p>/, "no amber at zero");
+  assert.match(STYLES, /\.fy-stat p \{ display: flex; align-items: baseline;/, "number and wait share a baseline");
 });
 
 test("render has the four lifecycle lanes, each with an icon, a heading and its count", () => {
@@ -233,13 +235,32 @@ test("render has the four lifecycle lanes, each with an icon, a heading and its 
   }
 });
 
-test("lanes are 4 across from 1040px, 2 down to 720px and 1 below, with no phone tabs", () => {
+test("lanes are 4 across from 1040px, 2 down to 720px, and below that one at a time under lane tabs", () => {
   const html = render(busy(), { now: 0 });
   assert.match(html, /<div class="fy-lanes">/);
-  assert.doesNotMatch(html, /fy-tab/);
   assert.match(STYLES, /\.fy-lanes \{[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
   assert.match(STYLES, /@media \(max-width: 1039\.98px\) \{ \.fy-lanes \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
-  assert.match(STYLES, /@media \(max-width: 719\.98px\) \{[^@]*\.fy-lanes \{ grid-template-columns: 1fr/);
+  const phone = /@media \(max-width: 719\.98px\) \{([^@]*)\n\}/.exec(STYLES)?.[1] ?? "";
+  assert.match(phone, /\.fy-lanes \{ display: flex;[^}]*overflow-x: auto;[^}]*scroll-snap-type: x mandatory/, "a swipe track");
+  assert.match(phone, /\.fy-lane \{ flex: 0 0 100%; scroll-snap-align: start/, "one lane fills it");
+  assert.match(phone, /\.fy-ltabs \{ display: grid/, "the lane tabs show");
+  assert.match(phone, /\.fy-stats \{ display: none/, "the tabs carry the counts the summary row showed");
+  assert.match(STYLES, /\.fy-ltabs \{ display: none/, "no lane tabs on wider screens");
+});
+
+test("the lane tabs say each lane's count and open on the first lane with cards", () => {
+  const tabs = (html) => [...html.matchAll(/<button type="button" class="fy-ltab (\w+)( zero)?" data-lane="(\w+)" aria-pressed="(true|false)" aria-controls="fy-c-(\w+)"><b>(\d+)<\/b>(\w+)<\/button>/g)]
+    .map((m) => [m[3], Number(m[6]), m[7], m[4] === "true"]);
+  assert.match(render(busy(), { now: 0 }), /<nav class="fy-ltabs" aria-label="Lanes">/);
+  assert.deepEqual(tabs(render(busy(), { now: 0 })), [["reply", 2, "Reply", true], ["review", 1, "Review", false], ["working", 1, "Working", false], ["tidy", 0, "Tidy", false]]);
+  const quiet = board({ worktrees: [wt({ displayName: "w2", agents: [agent({ stateStartedAt: 0 })] })] });
+  assert.deepEqual(tabs(render(quiet, { now: 0 })).map(([k, , , on]) => [k, on]), [["reply", false], ["review", false], ["working", true], ["tidy", false]]);
+});
+
+test("a card's meta stays on one line, the worktree name truncating", () => {
+  assert.match(STYLES, /\.fy-meta \{[^}]*flex-wrap: nowrap/);
+  assert.match(STYLES, /\.fy-meta > span \{[^}]*flex: none/);
+  assert.match(STYLES, /\.fy-meta > span:first-child \{[^}]*flex: 0 1 auto/);
 });
 
 test("each card's status is a pill with an icon and a word, in the status palette", () => {

@@ -107,6 +107,7 @@ Icons are 16px (14px in small controls, 12px in pills), stroke 1.75, `currentCol
 - **Header.** Sticky, 52px, `--surface` with a bottom border. The logo (an indigo square with the factory icon) and "Factory", then one tab per page: **Board**, **Reviews**, **Hands-free**. A tab shows only while its page is running, found by probing the local ports (see the port table in the README). Each tab carries an amber count of what waits on you there, hidden at zero. The current page's tab has `aria-current="page"` and an indigo underline. Below 720px the name hides and the tabs share the width.
 - **Pill.** 20px high, `--r-sm`, `--t-xs` weight 600, an icon and a word, in one status pair.
 - **Button.** 32px high (26px `sm`, 40px on a phone's action row), `--r`, `--bd-strong` border on `--surface`. `primary` is indigo fill with `--accent-fg` text; `ghost` has no border.
+- **Summary tile.** The label with its icon on top, then the number (`--t-2xl`) with any note, such as the longest wait, beside it on the same baseline. Every tile has the same shape.
 - **Segmented control.** A `--sunk` track with 2px padding; the pressed segment is `--surface` with `--shadow`, marked `aria-pressed="true"`.
 - **Card.** `--surface`, 1px `--bd`, `--r-lg`, 12px padding, `--shadow`. A card that is a button gets `--bd-strong` on hover. The one card that asks you for a next step is a callout: `--accent-soft` with an `--accent-line` border.
 - **List item.** A row with a title and a meta line, 8 to 10px padding, `--hover` on hover, `--accent-soft` when it is the open one (`aria-current="true"`).
@@ -119,7 +120,7 @@ Icons are 16px (14px in small controls, 12px in pills), stroke 1.75, `currentCol
 | 1040px and up | Board: 4 lanes side by side. |
 | Below 1040px | Board: 2 lanes per row. |
 | Below 820px | Two-pane pages (Reviews, Hands-free) stack into one column; action buttons fill the width. |
-| Below 720px | Board: 1 lane, summary 2 by 2. Header: tabs share the width, the name hides. Gutters drop to 12px. |
+| Below 720px | Board: one lane at a time on a swipe track, under lane tabs (count and short name) that stick below the header; the summary row hides, since the tabs carry its counts. Header: tabs share the width, the name hides. Gutters drop to 12px. |
 
 No page scrolls sideways at any width down to 360px; long names wrap or truncate inside their card.
 

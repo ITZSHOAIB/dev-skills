@@ -253,12 +253,15 @@ export function render(b, { now = Date.now(), repo = null } = {}) {
 
   const oldest = lane("reply").reduce((m, c) => (c.since != null && (m == null || c.since < m) ? c.since : m), null);
   const STATS = { reply: "Wait on you", review: "Ready for review", working: "Working", tidy: "Done, tidy up" };
-  const stats = LANES.map((l) => `<div class="fy-stat${l.key === "reply" && n("reply") ? " wait" : ""}"><b>${n(l.key)}</b><span>${icon(LANE_ICON[l.key])}${STATS[l.key]}</span>${
-    l.key === "reply" && oldest != null ? `<small>longest ${age(oldest, now, true)}</small>` : ""}</div>`).join("");
+  const stats = LANES.map((l) => `<div class="fy-stat${l.key === "reply" && n("reply") ? " wait" : ""}"><span>${icon(LANE_ICON[l.key])}${STATS[l.key]}</span><p><b>${n(l.key)}</b>${
+    l.key === "reply" && oldest != null ? `<small>longest ${age(oldest, now, true)}</small>` : ""}</p></div>`).join("");
   const chip = (href, label, count, on, hot) => `<a class="fy-chip" href="${href}"${on ? ` aria-current="true"` : ""}>${hot ? `<span class="fy-dot" aria-hidden="true"></span>` : ""}${label} <b>${count}</b></a>`;
   const chips = repos.length > 1 ? `<nav class="fy-filters" aria-label="Filter by repo">${chip("?", "All repos", everything.length, !only)}${repos.map((r) =>
     chip(`?repo=${encodeURIComponent(r)}`, escape(r), everything.filter((c) => c.repo === r).length, r === only, b.reply.some((c) => c.repo === r))).join("")}</nav>` : "";
 
+  // Below 720px one lane shows at a time under these tabs. A phone opens on the first lane with cards; the page keeps the one picked.
+  const first = (LANES.find((l) => n(l.key)) ?? LANES[0]).key;
+  const tabs = LANES.map((l) => `<button type="button" class="fy-ltab ${l.key}${n(l.key) ? "" : " zero"}" data-lane="${l.key}" aria-pressed="${l.key === first}" aria-controls="fy-c-${l.key}"><b>${n(l.key)}</b>${l.name}</button>`).join("");
   const lanes = LANES.map((l) => {
     const cs = lane(l.key);
     return `<section class="fy-lane ${l.key}" id="fy-c-${l.key}" aria-labelledby="fy-h-${l.key}">
@@ -272,6 +275,7 @@ ${cs.length ? `<ul class="fy-cards">${cs.map((c) => card(c, now)).join("\n")}</u
 <div class="fy-stats">${stats}</div>
 ${chips}
 </div>
+<nav class="fy-ltabs" aria-label="Lanes">${tabs}</nav>
 <div class="fy-lanes">
 ${lanes}
 </div>
@@ -358,8 +362,9 @@ export const STYLES = `
 /* Summary row */
 .fy-summary { display: grid; gap: var(--s-3); padding-top: var(--s-4); }
 .fy-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--surface); border: 1px solid var(--bd); border-radius: var(--r-lg); box-shadow: var(--shadow); }
-.fy-stat { display: grid; align-content: start; gap: 2px; padding: var(--s-3) var(--s-4); border-left: 1px solid var(--bd); min-width: 0; }
+.fy-stat { display: grid; align-content: start; gap: var(--s-1); padding: var(--s-3) var(--s-4); border-left: 1px solid var(--bd); min-width: 0; }
 .fy-stat:first-child { border-left: 0; }
+.fy-stat p { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 var(--s-2); }
 .fy-stat b { font-size: var(--t-2xl); font-weight: 600; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .fy-stat span { display: flex; align-items: center; gap: 6px; color: var(--mut); font-size: var(--t-sm); }
 .fy-stat small { color: var(--mut); font-size: var(--t-sm); }
@@ -384,21 +389,35 @@ export const STYLES = `
 .fy-card:hover { border-color: var(--bd-strong); }
 .fy-card.callout { background: var(--accent-soft); border-color: var(--accent-line); }
 .fy-t { font-weight: 550; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.fy-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); color: var(--mut); font-size: 12px; min-width: 0; }
-.fy-meta > span { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; }
+.fy-meta { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--s-3); color: var(--mut); font-size: 12px; min-width: 0; }
+.fy-meta > span { display: inline-flex; align-items: center; gap: 5px; flex: none; }
+.fy-meta > span:first-child { flex: 0 1 auto; min-width: 0; }
 .fy-meta .ic { width: 13px; height: 13px; }
 .fy-meta .fy-mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fy-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .fy-empty { padding: 20px 12px; text-align: center; color: var(--mut); font-size: 13px; border: 1px dashed var(--bd-strong); border-radius: var(--r-lg); }
+.fy-ltabs { display: none; }
 @media (max-width: 1039.98px) { .fy-lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Phone: one lane at a time; tap a tab or swipe. The tabs stick under the header and carry the counts. */
 @media (max-width: 719.98px) {
-  .fy-bar { gap: var(--s-2); padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px)); }
+  .fy-lane { position: relative; }
+  .fy-bar { gap: var(--s-3); padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); }
   .fy-name { display: none; }
-  .fy-nav { flex: 1; justify-content: space-around; }
-  .fy-tab { padding: 0 6px; font-size: 13px; }
-  .fy-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .fy-stat:nth-child(3) { border-left: 0; } .fy-stat:nth-child(n+3) { border-top: 1px solid var(--bd); }
-  .fy-lanes { grid-template-columns: 1fr; gap: 18px; }
+  .fy-nav { flex: 1; }
+  .fy-tab { flex: 1 1 0; justify-content: center; gap: 5px; padding: 0 2px; font-size: 13px; }
+  .fy-stats { display: none; }
+  .fy-summary { padding-top: var(--s-3); }
+  .fy-ltabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-1); position: sticky; top: calc(52px + env(safe-area-inset-top, 0px)); z-index: 4;
+    margin: var(--s-3) calc(-1 * max(12px, env(safe-area-inset-left, 0px))) 0; padding: var(--s-2) max(12px, env(safe-area-inset-left, 0px)); background: var(--bg); border-bottom: 1px solid var(--bd); }
+  .fy-ltab { display: grid; justify-items: center; gap: 1px; padding: 6px 2px; border: 0; border-radius: var(--r); background: none; cursor: pointer; color: var(--mut); font-size: var(--t-sm); }
+  .fy-ltab b { font-size: var(--t-lg); font-weight: 600; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .fy-ltab.reply:not(.zero) b { color: var(--wait); }
+  .fy-ltab.zero b { color: var(--faint); font-weight: 500; }
+  .fy-ltab[aria-pressed="true"] { background: var(--surface); color: var(--fg); box-shadow: var(--shadow), inset 0 0 0 1px var(--bd); }
+  .fy-lanes { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; padding-top: var(--s-3); }
+  .fy-lanes::-webkit-scrollbar { display: none; }
+  .fy-lane { flex: 0 0 100%; scroll-snap-align: start; }
+  .fy-lhead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; padding: 0; border: 0; }
 }
 @media (max-width: 419.98px) { .fy-tab .ic { display: none; } }
 

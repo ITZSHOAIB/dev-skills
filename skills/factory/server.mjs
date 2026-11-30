@@ -154,7 +154,9 @@ ${html}
 const main = document.getElementById("fy-board");
 const sheet = document.getElementById("fy-sheet");
 const stamp = () => { document.getElementById("fy-updated").textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }); };
-let opener = null;
+const phone = matchMedia("(max-width: 719.98px)");
+const motion = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth");
+let active = null, opener = null;
 
 // The header's counts come with each fresh board, on its summary.
 function counts() {
@@ -166,7 +168,29 @@ function counts() {
     c.hidden = !n;
   });
 }
+// Phone: one lane at a time. A tap on a tab scrolls to its lane; a swipe moves the pressed tab along.
+const track = () => main.querySelector(".fy-lanes");
+const lanes = () => [...main.querySelectorAll(".fy-ltab")].map((t) => t.dataset.lane);
+const mark = () => main.querySelectorAll(".fy-ltab").forEach((t) => t.setAttribute("aria-pressed", String(t.dataset.lane === active)));
+function showLane(behavior) {
+  const t = track();
+  if (t && phone.matches) t.scrollTo({ left: lanes().indexOf(active) * (t.clientWidth + 16), behavior });
+}
+function wire() {
+  // Keep the tab the person picked; otherwise start on the lane the server marked.
+  if (!lanes().includes(active)) active = main.querySelector('.fy-ltab[aria-pressed="true"]')?.dataset.lane ?? null;
+  mark();
+  showLane("instant");
+  track()?.addEventListener("scroll", (e) => {
+    if (!phone.matches) return;
+    const lane = lanes()[Math.round(e.target.scrollLeft / (e.target.clientWidth + 16))];
+    if (lane && lane !== active) { active = lane; mark(); }
+  }, { passive: true });
+}
+phone.addEventListener("change", () => showLane("instant"));
 main.addEventListener("click", (e) => {
+  const tab = e.target.closest(".fy-ltab");
+  if (tab) { active = tab.dataset.lane; mark(); showLane(motion()); return; }
   const card = e.target.closest(".fy-card");
   if (card) open(card.dataset.key);
 });
@@ -200,19 +224,21 @@ document.addEventListener("click", (e) => {
   navigator.clipboard?.writeText(b.dataset.copy).then(() => { b.textContent = "Copied"; setTimeout(() => (b.innerHTML = label), 1400); }, () => {});
 });
 
-// Swap in a fresh board every ${REFRESH_MS / 1000} seconds, keeping focus and an open detail.
+// Swap in a fresh board every ${REFRESH_MS / 1000} seconds, keeping focus, the picked lane and an open detail.
 let last = main.innerHTML;
 stamp();
+wire();
 setInterval(async () => {
   try {
     const html = await (await fetch("/board" + location.search, { cache: "no-store" })).text();
     if (html !== last) {
       last = html;
       const f = main.contains(document.activeElement) ? document.activeElement : null;
-      const same = f && (f.dataset.key ? (el) => el.dataset.key === f.dataset.key : (el) => el.getAttribute("href") === f.getAttribute("href"));
+      const same = f && (f.dataset.key ? (el) => el.dataset.key === f.dataset.key : f.dataset.lane ? (el) => el.dataset.lane === f.dataset.lane : (el) => el.getAttribute("href") === f.getAttribute("href"));
       main.innerHTML = html;
       counts();
-      if (same) [...main.querySelectorAll("[data-key], a[href]")].find(same)?.focus();
+      wire();
+      if (same) [...main.querySelectorAll("[data-key], [data-lane], a[href]")].find(same)?.focus();
       if (sheet.open) reopen();
     }
     stamp();
