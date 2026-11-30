@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import http from "node:http";
-import { cpSync, existsSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -60,14 +60,27 @@ test("restarts on the same port when one of its .mjs files changes, and stops wi
   }
 });
 
-// Orca sessions on Windows often start without Tailscale on PATH; review links must still be tailnet URLs.
-test("binds the tailnet address when tailscale is not on PATH", { skip: process.platform !== "win32" || !existsSync(exe) }, async () => {
-  const env = { ...process.env, PATH: dirname(process.execPath), Path: dirname(process.execPath) };
-  const child = spawn(process.execPath, [serve, "0"], { env });
-  const line = await new Promise((resolve) => child.stdout.once("data", (d) => resolve(String(d))));
-  child.kill();
-  assert.doesNotMatch(line, /127\.0\.0\.1/);
-  assert.match(line, /^http:\/\/100\./);
+// tailscale serve puts the page on the tailnet; the server itself is never on a public or tailnet address.
+test("binds 127.0.0.1 only, and marks its answers as guided-review's", async (t) => {
+  const port = await freePort();
+  const child = spawn(process.execPath, [serve, String(port)]);
+  t.after(() => child.kill());
+  assert.equal(await firstLine(child), `http://127.0.0.1:${port}/`);
+  const res = await fetch(`http://127.0.0.1:${port}/`);
+  assert.equal(res.headers.get("x-guided-review"), "1");
+});
+
+test("a taken port stops the server with one plain line naming it", async (t) => {
+  const taken = createServer().listen(0, "127.0.0.1");
+  await new Promise((r) => taken.once("listening", r));
+  t.after(() => taken.close());
+  const { port } = taken.address();
+  const child = spawn(process.execPath, [serve, String(port)]);
+  let err = "";
+  child.stderr.on("data", (d) => (err += d));
+  const code = await new Promise((r) => child.once("exit", r));
+  assert.equal(code, 1);
+  assert.equal(err.trim(), `Port ${port} is taken, so guided-review can't start.`);
 });
 
 const review = {
@@ -193,6 +206,36 @@ test("Post review refuses a request without an Origin, or for a host other than 
   });
   assert.equal(rebound, 403);
   assert.equal(calls.length, 0);
+});
+
+// tailscale serve passes the tailnet name through as Host, and the page's Origin is its HTTPS address.
+const raw = (base, { method = "GET", path = "/", headers = {}, body } = {}) =>
+  new Promise((done, fail) => {
+    const req = http.request(`${base}${path}`, { method, headers }, (res) => (res.resume(), done(res.statusCode)));
+    req.on("error", fail);
+    req.end(body);
+  });
+
+test("Post review works from the page's tailnet address, and only with that address as its Origin", async (t) => {
+  const { gh, calls } = stubGh();
+  const s = await listen(gh);
+  t.after(s.close);
+  const host = "box.tail1.ts.net:8475";
+  const send = (origin) => raw(s.base, { method: "POST", path: `/${review.slug}/review`, headers: { host, origin, "content-type": "application/json" }, body: JSON.stringify(choices) });
+  assert.equal(await send(`http://${host}`), 403);
+  assert.equal(await send("https://other.tail1.ts.net:8475"), 403);
+  assert.equal(calls.length, 0);
+  assert.equal(await send(`https://${host}`), 200);
+});
+
+test("pages answer only this machine's and the tailnet's names, against DNS rebinding", async (t) => {
+  const s = await listen(stubGh().gh);
+  t.after(s.close);
+  const port = new URL(s.base).port;
+  for (const host of ["evil.example", `evil.example:${port}`, "127.0.0.1.evil.example", "ts.net.evil.example"])
+    assert.equal(await raw(s.base, { path: `/${review.slug}.html`, headers: { host } }), 403, host);
+  for (const host of [`127.0.0.1:${port}`, `localhost:${port}`, "box.tail1.ts.net:8475"])
+    assert.equal(await raw(s.base, { path: `/${review.slug}.html`, headers: { host } }), 200, host);
 });
 
 test("Post review is the only non-GET route", async (t) => {
