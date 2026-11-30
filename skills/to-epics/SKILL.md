@@ -25,9 +25,9 @@ Turn a body of planned work into a compact issue map that contributors can imple
 - Draw dependency waves. Add an edge only when the downstream epic cannot make useful progress until the upstream epic is complete. Put slice-level ordering inside the epic; keep truly independent slices parallel.
 - Check for cycles, missing prerequisites, hidden owner actions, release gates, and slices with no clear acceptance evidence.
 
-### 3. Make every slice implementable
+### 3. Make the first slices implementable
 
-For each slice, state:
+Detail each slice that can start now; later slices need only their outcome, rough scope, and prerequisites, since `/shape` details each one just before it is built, using what the merged slices taught. For a slice you detail, state:
 
 - the user or maintainer outcome;
 - the behavior and important edge cases in scope;
@@ -49,7 +49,7 @@ Every epic body must include:
 - **Owner-only actions** such as repository, hosting, or publishing settings;
 - **Outcome and context**, including current behavior and why it needs to change;
 - **Scope and constraints**, including relevant decisions;
-- **Slices** with detailed acceptance criteria;
+- **Slices**: the ones that can start now with detailed acceptance criteria, later ones rough;
 - **Dependencies and sequencing**, **out of scope**, **risks/open questions**;
 - **Verification** and a binary epic-level completion condition.
 
@@ -81,7 +81,7 @@ Do not create or edit tracker issues, labels, milestones, or public roadmap link
 Re-read every issue and confirm:
 
 - each epic has the required triage metadata and correct milestone;
-- every slice is a rendered checklist item with concrete acceptance checks;
+- every slice is a rendered checklist item, and each one that can start now has concrete acceptance checks;
 - priority in the body agrees with its label and roadmap;
 - dependency direction matches the slice sequencing and contains no cycles;
 - no issue relies on an inaccessible document or contradicts another issue;
