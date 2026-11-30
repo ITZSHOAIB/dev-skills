@@ -90,7 +90,7 @@ The skills choose no models. Each setting lives with whatever already owns it:
 | You are about to… | Use | Run it with |
 |---|---|---|
 | **Plan a project as a small set of prioritized, dependency-aware epics** | [To Epics](#to-epics) | `/to-epics <PRD or roadmap>` |
-| **Turn a bug report or rough request** into an issue ready to build | [Shape](#shape) | `/shape #57` |
+| **Turn a bug report or rough request** into an issue ready to build, or ready an epic's next slice | [Shape](#shape) | `/shape #57` |
 | **Build a ticket or issue** and get a draft PR | [Ship](#ship) | `/ship #42` |
 | **Open a PR** and want a body that reviews fast | [PR](#pr) | "write the PR body" |
 | **Merge your own change** and want a fresh pair of eyes first | [Guided Review](#guided-review) | `/guided-review main` |
@@ -172,7 +172,10 @@ Shape turns a bug report, feature request, or rough issue into one [`ship`](#shi
 ```text
 /shape #57
 /shape "export fails with a 500 when the name has an emoji"
+/shape #143             an epic: shapes its next slice
 ```
+
+For an epic, it shapes one slice at a time, just before it is built: it checks the next slice against the merged ones and the code, sizes it to one reviewable PR, and posts it as a `slice <N>` comment, updating the epic's checklist when the plan changed. Later slices stay rough until their turn, so the plan keeps up with what was learned.
 
 | Step | What happens |
 |---|---|
