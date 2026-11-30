@@ -500,7 +500,7 @@ The top line says how many are waiting on you and the longest wait, for example 
 
 ### The three pages
 
-Hands-free, guided-review and Factory each run their own page. Each binds a local port on 127.0.0.1 only, and `tailscale serve` puts it on the tailnet over HTTPS at `https://<machine>.<tailnet>.ts.net:<port>/`. If another `tailscale serve` already holds a page's tailnet port, start leaves it alone and the page stays on this machine. Each page links the other two while they run, and works without them.
+Hands-free, guided-review and Factory each run their own page. Each binds a local port on 127.0.0.1 only, and `tailscale serve` puts it on the tailnet over HTTPS at `https://<machine>.<tailnet>.ts.net:<port>/`. If another `tailscale serve` already holds a page's tailnet port, start leaves it alone and the page stays on this machine. Each page links the other two while they run, and works without them. The Hands-free link is its bare address without the token, since the other pages ask for none: open Hands-free from the link `/hands-free` gave you.
 
 | Page | Local port | Tailnet HTTPS port | Start | Stop |
 |---|---|---|---|---|

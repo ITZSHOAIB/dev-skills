@@ -11,7 +11,8 @@ const PAGES = [
   { name: "Factory", local: 18477, tailnet: 8477, header: "x-factory" },
 ];
 
-// Hands-free's page needs its token, which only its running session holds.
+// Hands-free's port and agent key, which only its running session holds. Its page token is never linked:
+// these pages ask for no token, so a link here would hand it to anyone who can open them.
 function readHandsFree() {
   const home = process.env.HANDS_FREE_HOME || path.join(os.homedir(), ".hands-free");
   try { return JSON.parse(fs.readFileSync(path.join(home, "state.json"), "utf8")); } catch { return null; }
@@ -23,7 +24,7 @@ async function link(page, tailnetHost, { probe, handsFree }) {
   if (page.name === "Hands-free") {
     const state = handsFree();
     if (!state || !(await ask(`http://127.0.0.1:${state.port}/voice`, "GET", { "x-agent-key": state.agentKey })).ok) return null;
-    return `${at(state.port)}/?t=${state.token}`;
+    return `${at(state.port)}/`;
   }
   return (await ask(`http://127.0.0.1:${page.local}/`, "HEAD")).headers.get(page.header) === "1" ? `${at(page.local)}/` : null;
 }

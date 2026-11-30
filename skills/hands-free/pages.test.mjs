@@ -18,7 +18,7 @@ const all = {
 test("links each other page that answers on its local port, at this machine's address", async () => {
   const links = await otherPages("Guided review", "127.0.0.1:18475", { probe: probe(all), handsFree: () => handsFree });
   assert.deepEqual(links, [
-    { name: "Hands-free", href: "http://127.0.0.1:18470/?t=tok" },
+    { name: "Hands-free", href: "http://127.0.0.1:18470/" },
     { name: "Factory", href: "http://127.0.0.1:18477/" },
   ]);
 });
@@ -29,6 +29,14 @@ test("a page opened on the tailnet links the others' tailnet addresses", async (
     { name: "Guided review", href: "https://box.tail1.ts.net:8475/" },
     { name: "Factory", href: "https://box.tail1.ts.net:8477/" },
   ]);
+});
+
+test("the Hands-free link never carries its page token", async () => {
+  for (const host of ["127.0.0.1:18475", "box.tail1.ts.net:8475"]) {
+    const [hf] = await otherPages("Guided review", host, { probe: probe(all), handsFree: () => handsFree });
+    assert.equal(hf.name, "Hands-free");
+    assert.ok(!hf.href.includes("t=") && !hf.href.includes("tok"), hf.href);
+  }
 });
 
 test("a page that is not running, or something else on its port, is not linked", async () => {
