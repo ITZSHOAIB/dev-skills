@@ -213,3 +213,15 @@ test("guided-review's links use its tailnet HTTPS address, or its local one, and
   assert.equal(await reviewBase({ ts: ts("http://127.0.0.1:18475"), probe: async () => ({ headers: new Headers() }) }), null);
   assert.equal(await reviewBase({ ts: ts("http://127.0.0.1:18475"), probe: async () => { throw new Error("refused"); } }), null);
 });
+
+test("the page header links the other pages that are running, and none when none is", async (t) => {
+  const asked = [];
+  const s = await listen({ worktrees: async () => [], pages: async (host) => (asked.push(host), [{ name: "Guided review", href: "http://127.0.0.1:18475/" }]) });
+  t.after(s.close);
+  const html = await (await fetch(`${s.base}/`)).text();
+  assert.match(html, /<a href="http:\/\/127\.0\.0\.1:18475\/">Guided review<\/a>/);
+  assert.deepEqual(asked, [new URL(s.base).host]);
+  const alone = await listen({ worktrees: async () => [] });
+  t.after(alone.close);
+  assert.doesNotMatch(await (await fetch(`${alone.base}/`)).text(), /18475/);
+});

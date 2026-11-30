@@ -10,6 +10,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { board, render, STYLES } from "./board.mjs";
+import { otherPages, pageLinks } from "./pages.mjs";
 import { servesLatest } from "./reload.mjs";
 import { portHolder, tailscale } from "./tailscale.mjs";
 
@@ -38,6 +39,8 @@ export const liveSources = {
     return (await res.json()).current;
   },
   epics: cached(EPICS_MS, () => readEpics(gh)),
+  // The other pages behind the factory that are running, for the header. Not a board section.
+  pages: (host) => otherPages("Factory", host),
   // guided-review stores reviews/<owner>-<repo>-pr-<n>.html next to this skill and serves them; see reviewBase.
   reviewPage: async () => {
     const reviews = path.join(fs.realpathSync(dir), "..", "guided-review", "reviews");
@@ -113,7 +116,7 @@ async function sections(sources, repo) {
   return warnings.join("\n") + render(b, { repo });
 }
 
-const page = (body) => `<!doctype html>
+const page = (body, links) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -135,7 +138,7 @@ html, body { margin: 0; background: var(--fy-bg); }
 <div class="fy-wrap">
 <header class="fy-top fy-brand">
 <h1>Factory</h1>
-<p><span>Updated <time id="fy-updated"></time> · every ${REFRESH_MS / 1000} s</span><a href="${PROJECT}">Project board</a></p>
+<p><span>Updated <time id="fy-updated"></time> · every ${REFRESH_MS / 1000} s</span><a href="${PROJECT}">Project board</a>${pageLinks(links)}</p>
 </header>
 <main id="fy-board">
 ${body}
@@ -253,7 +256,9 @@ export function factoryServer(sources = liveSources) {
     const headers = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-factory": "1" };
     if (req.method === "HEAD") return res.writeHead(200, headers).end(); // factory.mjs asks "are you up?"; skip the reads
     const body = await sections(sources, new URL(req.url, "http://x").searchParams.get("repo"));
-    res.writeHead(200, headers).end(pathname === "/" ? page(body) : body);
+    if (pathname !== "/") return res.writeHead(200, headers).end(body);
+    const links = sources.pages ? await sources.pages(req.headers.host).catch(() => []) : [];
+    res.writeHead(200, headers).end(page(body, links));
   });
 }
 
