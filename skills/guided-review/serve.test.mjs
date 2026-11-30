@@ -2,14 +2,63 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import http from "node:http";
-import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { reviewServer } from "./serve.mjs";
 
 const exe = "C:\\Program Files\\Tailscale\\tailscale.exe";
-const serve = join(dirname(fileURLToPath(import.meta.url)), "serve.mjs");
+const skill = dirname(fileURLToPath(import.meta.url));
+const serve = join(skill, "serve.mjs");
+
+// The first line the server prints, or "" when it exits or stays silent.
+const firstLine = (child) =>
+  new Promise((resolve) => {
+    child.stdout.once("data", (d) => resolve(String(d).split(/\r?\n/)[0]));
+    child.once("exit", () => resolve(""));
+    setTimeout(() => resolve(""), 5000).unref();
+  });
+const freePort = () =>
+  new Promise((resolve) => {
+    const s = createServer().listen(0, "127.0.0.1", () => {
+      const { port } = s.address();
+      s.close(() => resolve(port));
+    });
+  });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const answer = (url) => fetch(url, { signal: AbortSignal.timeout(1000) }).then((r) => r.text(), () => null);
+
+// Skills are installed as links to their folder. Node resolves the link for import.meta.url but not for argv[1].
+test("starts when run through a link to its folder", async (t) => {
+  const link = join(mkdtempSync(join(tmpdir(), "guided-review-")), "link");
+  symlinkSync(skill, link, "junction");
+  const child = spawn(process.execPath, [join(link, "serve.mjs"), "0"]);
+  t.after(() => child.kill());
+  assert.match(await firstLine(child), /^http:\/\/[\d.]+:\d+\/$/);
+});
+
+// A server started before a git pull must not keep serving the old code.
+test("restarts on the same port when one of its .mjs files changes, and stops with the process that started it", async () => {
+  const copy = mkdtempSync(join(tmpdir(), "guided-review-"));
+  cpSync(skill, copy, { recursive: true, filter: (src) => !src.startsWith(join(skill, "reviews")) });
+  const child = spawn(process.execPath, [join(copy, "serve.mjs"), String(await freePort())]);
+  try {
+    const missing = (await firstLine(child)) + "missing";
+    assert.equal(await answer(missing), "not found");
+    const file = join(copy, "serve.mjs");
+    writeFileSync(file, readFileSync(file, "utf8").replace('end("not found")', 'end("new code")'));
+    let text;
+    for (const end = Date.now() + 5000; Date.now() < end && text !== "new code"; await sleep(100)) text = await answer(missing);
+    assert.equal(text, "new code");
+    child.kill();
+    for (const end = Date.now() + 3000; Date.now() < end && text !== null; await sleep(100)) text = await answer(missing);
+    assert.equal(text, null, "the server outlived the process that started it");
+  } finally {
+    child.kill();
+  }
+});
 
 // Orca sessions on Windows often start without Tailscale on PATH; review links must still be tailnet URLs.
 test("binds the tailnet address when tailscale is not on PATH", { skip: process.platform !== "win32" || !existsSync(exe) }, async () => {

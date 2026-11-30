@@ -1,6 +1,7 @@
 // Factory server: one read-only page of what runs where in Orca, and what needs the human.
 // Every request reads Orca, its inbox, hands-free and guided-review afresh; nothing is stored.
 // Binds 127.0.0.1 only; `tailscale serve` exposes it on the tailnet over HTTPS.
+// Restarts itself on the same port when one of this folder's .mjs files changes.
 import http from "node:http";
 import { execFile } from "node:child_process";
 import fs from "node:fs";
@@ -9,6 +10,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { board, render, STYLES } from "./board.mjs";
+import { servesLatest } from "./reload.mjs";
 import { tailscale } from "./tailscale.mjs";
 
 export const PROJECT = "https://github.com/users/ITZSHOAIB/projects/1";
@@ -210,6 +212,7 @@ export function factoryServer(sources = liveSources) {
   });
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  factoryServer().listen(Number(process.argv[2] ?? 18477), "127.0.0.1");
+// Skills are installed as links; Node resolves the link for import.meta.url but not for argv[1].
+if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href && servesLatest(import.meta.url)) {
+  const server = factoryServer().listen(Number(process.argv[2] ?? 18477), "127.0.0.1", () => console.log(`http://127.0.0.1:${server.address().port}/`));
 }
