@@ -20,7 +20,7 @@ On `/factory stop`, run `node <skill dir>/factory.mjs stop` and say it stopped.
 
 ## What the page shows
 
-A kanban board with four columns. On a phone they become tabs with counts. Each card names the repo and worktree. Tapping it opens a detail with its PR, its issue, its guided-review page when one is up, and one action. Every action is a link or a copy to the clipboard. `?repo=<name>` filters the board to one repo.
+A header with a tab per running page (Board, Reviews, Hands-free) and what waits on you there, a summary row of counts, then a kanban board with four columns: four across from 1040px, two down to 720px, one below that. Each card names the repo and worktree. Tapping it opens a detail with its PR, its issue, its guided-review page when one is up, and one action. Every action is a link or a copy to the clipboard. `?repo=<name>` filters the board to one repo.
 
 | Column | Shows |
 |---|---|

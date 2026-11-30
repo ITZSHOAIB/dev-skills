@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { board, render } from "./board.mjs";
+import { board, render, header, waiting, STYLES } from "./board.mjs";
+import { SPRITE } from "./icons.mjs";
 
 const pr = (over = {}) => ({
   number: 7, state: "draft", title: "feat: thing", url: "https://github.com/me/app/pull/7",
@@ -178,7 +179,7 @@ test("an epic card neither jumps the wait order nor sets the lead's longest wait
   const now = 3 * 86400000;
   const b = board({ now, epics: { issues: [epic()], prs: [] }, worktrees: [wt({ agents: [agent({ state: "blocked", stateStartedAt: now - 10 * 60000 })] })] });
   assert.deepEqual(b.reply.map((c) => c.kind), ["agent", "epic"]);
-  assert.match(render(b, { now }), /class="fy-lead"[\s\S]*longest 10 min/);
+  assert.match(render(b, { now }), /class="fy-stat wait"[\s\S]*longest 10 min/);
 });
 
 test("an epic labelled ready-for-agent or agent-building gets no card", () => {
@@ -217,33 +218,48 @@ const busy = () => board({
   handsFree: { question: "Ship it?", from: "ship #42", since: 0 },
 });
 
-test("render leads with how many wait on you and the longest wait", () => {
+test("the summary row counts each lane, and the waiting count says the longest wait in amber", () => {
   const html = render(busy(), { now: 75 * 60000 });
-  assert.match(html, /class="fy-lead"[\s\S]*2 waiting on you[\s\S]*longest 1 h/);
+  const stats = [...html.matchAll(/<div class="fy-stat( wait)?"><b>(\d+)<\/b><span><svg[\s\S]*?<\/svg>([^<]+)/g)].map((m) => [m[3], Number(m[2]), !!m[1]]);
+  assert.deepEqual(stats, [["Wait on you", 2, true], ["Ready for review", 1, false], ["Working", 1, false], ["Done, tidy up", 0, false]]);
+  assert.match(html, /class="fy-stat wait"[\s\S]*?longest 1 h/);
+  assert.match(render(board({}), { now: 0 }), /<div class="fy-stat"><b>0<\/b>[\s\S]*?Wait on you/, "no amber at zero");
 });
 
-test("render leads with reviews when no one is waiting, and says when nothing needs you", () => {
-  assert.match(render(board({ worktrees: [wt({ linkedPR: pr() })] })), /class="fy-lead"[\s\S]*1 ready for review/);
-  assert.match(render(board({ worktrees: [wt({ agents: [agent()] })] })), /class="fy-lead"[\s\S]*Nothing needs you/);
-});
-
-test("render has the four lifecycle columns, each with a heading and its count", () => {
+test("render has the four lifecycle lanes, each with an icon, a heading and its count", () => {
   const html = render(busy(), { now: 0 });
-  for (const [h, n] of [["Waiting on you", 2], ["Ready for review", 1], ["Working", 1], ["Done, tidy up", 0]]) {
-    assert.match(html, new RegExp(`<h2[^>]*>[\\s\\S]{0,120}${h}[\\s\\S]{0,60}class="fy-n">${n}<`), h);
+  for (const [icon, h, n] of [["hand", "Waiting on you", 2], ["eye", "Ready for review", 1], ["hammer", "Working", 1], ["circle-check", "Done, tidy up", 0]]) {
+    assert.match(html, new RegExp(`<h2[^>]*><svg class="ic"[^>]*><use href="#i-${icon}"/></svg>${h} <span class="fy-n">${n}<`), h);
   }
 });
 
-test("render gives a phone a tab per column with its count", () => {
+test("lanes are 4 across from 1040px, 2 down to 720px and 1 below, with no phone tabs", () => {
   const html = render(busy(), { now: 0 });
-  assert.equal((html.match(/class="fy-tab[ "]/g) ?? []).length, 4);
-  assert.match(html, /data-lane="reply"[^>]*>[\s\S]*?<b>[\s\S]*?2<\/b>Reply/);
+  assert.match(html, /<div class="fy-lanes">/);
+  assert.doesNotMatch(html, /fy-tab/);
+  assert.match(STYLES, /\.fy-lanes \{[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
+  assert.match(STYLES, /@media \(max-width: 1039\.98px\) \{ \.fy-lanes \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(STYLES, /@media \(max-width: 719\.98px\) \{[^@]*\.fy-lanes \{ grid-template-columns: 1fr/);
+});
+
+test("each card's status is a pill with an icon and a word, in the status palette", () => {
+  const inbox = [{ type: "question", handled: false, body: "Which?", payload: {} }];
+  const b = board({ worktrees: [
+    wt({ displayName: "a", agents: [agent({ state: "waiting" }), agent({ state: "blocked" }), agent()] }),
+    wt({ displayName: "r", linkedPR: pr() }),
+    wt({ displayName: "m", linkedPR: pr({ state: "merged" }) }),
+    wt({ displayName: "c", linkedPR: pr({ state: "closed" }) }),
+  ], inbox, handsFree: { question: "Ship?", from: "phone" } });
+  const html = render(b, { now: 0 });
+  for (const [tone, icon, word] of [["wait", "message-circle-question", "Waiting"], ["wait", "circle-alert", "Blocked"], ["wait", "message-circle-question", "Worker question"],
+    ["wait", "audio-lines", "On your phone"], ["act", "eye", "Ready for review"], ["act", "loader-circle", "Working"], ["ok", "git-merge", "Merged"], ["idle", "circle-x", "Closed"]]) {
+    assert.match(html, new RegExp(`<span class="fy-pill ${tone}"><svg class="ic"[^>]*><use href="#i-${icon}"/></svg>${word}</span>`), word);
+  }
 });
 
 test("an empty column says so", () => {
   const html = render(board({}));
   for (const t of ["No one is waiting on you", "Nothing to review", "No agent is working", "Nothing to tidy"]) assert.match(html, new RegExp(t));
-  assert.match(html, /All clear/);
 });
 
 test("each card opens a detail with one action that only links or copies", () => {
@@ -273,11 +289,13 @@ test("render escapes what agents wrote and links PR, issue and review", () => {
   assert.match(html, /href="https:\/\/h\.t\.ts\.net:8475\/r\.html"/);
 });
 
-test("render draws the checks to scale and says them in words", () => {
-  const b = board({ worktrees: [wt({ linkedPR: pr({ state: "open", checksSummary: { state: "pending", total: 4, passed: 2, failed: 1, pending: 1 } }), agents: [agent()] })] });
-  const html = render(b, { now: 0 });
-  assert.match(html, /2 of 4 passed, 1 failed, 1 pending/);
-  assert.match(html, /class="fy-seg pass" style="flex-grow:2"/);
+test("render shows checks as a pill in words: red when one fails, green when all pass, grey while pending", () => {
+  const sum = (passed, failed, pending) => ({ state: "x", total: passed + failed + pending, passed, failed, pending });
+  const html = (s) => render(board({ worktrees: [wt({ linkedPR: pr({ state: "open", checksSummary: s }), agents: [agent()] })] }), { now: 0 });
+  assert.match(html(sum(2, 1, 1)), /<span class="fy-pill fail"><svg class="ic"[^>]*><use href="#i-x"\/><\/svg>1 failed<span class="fy-sr">: 2 of 4 passed, 1 failed, 1 pending<\/span><\/span>/);
+  assert.match(html(sum(3, 0, 0)), /<span class="fy-pill ok"><svg class="ic"[^>]*><use href="#i-check"\/><\/svg>Checks pass/);
+  assert.match(html(sum(1, 0, 2)), /<span class="fy-pill idle"><svg class="ic"[^>]*><use href="#i-clock"\/><\/svg>1\/3 checks/);
+  assert.match(html(sum(2, 1, 1)), /<dd>2 of 4 passed, 1 failed, 1 pending<\/dd>/, "the detail says them in full");
 });
 
 test("render says how long an item has waited", () => {
@@ -288,21 +306,50 @@ test("render says how long an item has waited", () => {
 test("render filters to one repo, keeping a chip per repo with a dot where someone waits", () => {
   const html = render(busy(), { now: 0, repo: "site" });
   assert.match(html, /<a class="fy-chip" href="\?"[^>]*>All repos <b>4<\/b>/);
-  assert.match(html, /<a class="fy-chip" href="\?repo=site" aria-current="true">[\s\S]*?fy-dot reply[\s\S]*?site <b>1<\/b>/);
+  assert.match(html, /<a class="fy-chip" href="\?repo=site" aria-current="true"><span class="fy-dot" aria-hidden="true"><\/span>site <b>1<\/b>/);
   assert.match(html, /Go ahead\?/);
   assert.doesNotMatch(html, /Ship it\?/);
 });
 
 test("render shows a due epic's card with a link to the epic", () => {
   const html = render(board({ epics: { issues: [epic()], prs: [] } }), { now: 0 });
-  assert.match(html, /Slice 3 of #5 is next/);
+  assert.match(html, /<button[^>]*class="fy-card callout"[\s\S]*?Slice 3 of #5 is next[\s\S]*?<span class="fy-pill act"><svg class="ic"[^>]*><use href="#i-list-checks"\/><\/svg>Next slice/);
   assert.match(html, /class="fy-btn primary" href="https:\/\/github.com\/me\/app\/issues\/5">Open epic #5/);
 });
 
 test("render tags a stale agent in words, not colour alone", () => {
   const now = 100 * 60000;
   const html = render(board({ now, worktrees: [wt({ agents: [agent({ updatedAt: 0 })] })] }), { now });
-  assert.match(html, /class="fy-card"[\s\S]*?<span class="fy-stale">Stale<\/span>/);
+  assert.match(html, /class="fy-card"[\s\S]*?<span class="fy-pill fail"><svg class="ic"[^>]*><use href="#i-hourglass"\/><\/svg>Stale<\/span>/);
   assert.match(html, /Working · Stale/);
   assert.match(html, /no activity for 1 h/);
+});
+
+// Header and icons
+
+test("waiting counts what waits on you on each page: the Reply lane, drafts ready for review, a hands-free question", () => {
+  assert.deepEqual(waiting(busy()), { board: 2, reviews: 1, handsFree: 1 });
+  assert.deepEqual(waiting(board({})), { board: 0, reviews: 0, handsFree: 0 });
+});
+
+test("the header has the logo, then a tab only for each page that runs, with its count and the current one marked", () => {
+  const html = header({ links: [{ name: "Guided review", href: "https://box.t.ts.net:8475/" }], waits: { board: 2, reviews: 0, handsFree: 1 } });
+  assert.match(html, /^<header class="fy-top">[\s\S]*?<use href="#i-factory"\/>/);
+  assert.match(html, /<a class="fy-tab" href="\/" aria-current="page" data-tab="board"><svg[^>]*><use href="#i-layout-dashboard"\/><\/svg>Board<span class="fy-count" data-count>2<span class="fy-sr"> waiting on you<\/span><\/span><\/a>/);
+  assert.match(html, /<a class="fy-tab" href="https:\/\/box\.t\.ts\.net:8475\/" data-tab="reviews"><svg[^>]*><use href="#i-git-pull-request"\/><\/svg>Reviews<span class="fy-count" data-count hidden>0/);
+  assert.doesNotMatch(html, /Hands-free/, "hands-free is not running");
+  assert.equal((html.match(/aria-current/g) ?? []).length, 1);
+  assert.match(header({ links: [{ name: "Hands-free", href: "http://127.0.0.1:18470/" }], waits: {} }), /data-tab="handsfree"><svg[^>]*><use href="#i-audio-lines"\/><\/svg>Hands-free/);
+});
+
+test("the summary carries the header's counts, so a refresh can update them", () => {
+  assert.match(render(busy(), { now: 0 }), /<div class="fy-summary" data-board="2" data-reviews="1" data-handsfree="1">/);
+});
+
+test("every icon the board uses is a Lucide symbol on the page, under the ISC notice", () => {
+  const html = render(busy(), { now: 0 }) + header({ links: [{ name: "Guided review", href: "/" }, { name: "Hands-free", href: "/" }], waits: {} });
+  const used = new Set([...html.matchAll(/#i-([\w-]+)/g)].map((m) => m[1]));
+  assert.ok(used.size > 5);
+  for (const name of used) assert.match(SPRITE, new RegExp(`<symbol id="i-${name}" viewBox="0 0 24 24">`), name);
+  assert.match(SPRITE, /Lucide 1\.41\.0\. ISC License\. Copyright \(c\) for portions of Lucide are held by Cole Bemis/);
 });

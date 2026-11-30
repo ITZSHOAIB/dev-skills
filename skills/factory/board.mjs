@@ -1,6 +1,7 @@
 // Turns what Orca, its inbox, hands-free and GitHub's epics report into four lifecycle lanes of cards, and renders them as a kanban.
 // Pure: server.mjs gathers the data on each request and passes it in.
-// The markup and STYLES are scoped under .fy.
+// The markup and STYLES are scoped under .fy; the colours, type and spacing are UI.md's shared tokens.
+import { icon } from "./icons.mjs";
 
 const WAITING = new Set(["blocked", "waiting"]);
 const STALE_MS = 60 * 60000;
@@ -149,15 +150,25 @@ function age(since, now, long = false) {
   return long ? `${n} ${unit}` : `${n}${unit === "min" ? "m" : unit}`;
 }
 
-function checks(c, { full = false } = {}) {
+// Each status is a pill in the status palette (UI.md): amber waits on you, indigo you can act, red failing or stale,
+// green done, grey idle. Always an icon and a word, never colour alone.
+const PILLS = {
+  Waiting: ["wait", "message-circle-question"], Blocked: ["wait", "circle-alert"], "Worker question": ["wait", "message-circle-question"],
+  "On your phone": ["wait", "audio-lines"], "Next slice": ["act", "list-checks"], "Ready for review": ["act", "eye"],
+  Working: ["act", "loader-circle"], Stale: ["fail", "hourglass"], Merged: ["ok", "git-merge"], Closed: ["idle", "circle-x"],
+};
+const pill = (status, text = status) => {
+  const [tone, name] = PILLS[status] ?? ["idle", "circle-alert"];
+  return `<span class="fy-pill ${tone}">${icon(name)}${text}</span>`;
+};
+
+function checks(c) {
   const s = c.pr?.sum;
-  if (!c.pr) return "";
-  if (!s) return `<span class="fy-checks">No checks</span>`;
-  const tone = s.failed ? " failed" : s.passed === s.total ? " ok" : "";
-  const seg = (cls, n) => (n ? `<span class="fy-seg ${cls}" style="flex-grow:${n}"></span>` : "");
-  const short = s.failed ? `${s.failed} failed` : `${s.passed}/${s.total}`;
-  return `<span class="fy-checks${tone}"><span class="fy-meter" aria-hidden="true">${seg("pass", s.passed)}${seg("fail", s.failed)}${seg("wait", s.total - s.passed - s.failed)}</span>${
-    full ? `<span>${escape(c.pr.checks)}</span>` : `<span class="fy-sr">Checks: ${escape(c.pr.checks)}</span><span aria-hidden="true">${short}</span>`}</span>`;
+  if (!s) return "";
+  const said = `<span class="fy-sr">: ${escape(c.pr.checks)}</span>`;
+  if (s.failed) return `<span class="fy-pill fail">${icon("x")}${s.failed} failed${said}</span>`;
+  if (s.passed === s.total) return `<span class="fy-pill ok">${icon("check")}Checks pass${said}</span>`;
+  return `<span class="fy-pill idle">${icon("clock")}${s.passed}/${s.total} checks${said}</span>`;
 }
 
 // The one thing to do about a card. Read-only: it only ever links or copies.
@@ -175,6 +186,7 @@ function action(c) {
 }
 
 const LANE = Object.fromEntries(LANES.map((l) => [l.key, l]));
+const LANE_ICON = { reply: "hand", review: "eye", working: "hammer", tidy: "circle-check" };
 const WHERE = { reply: "waiting ", review: "ready for ", working: "working for ", tidy: "" };
 
 function detail(c, now) {
@@ -187,198 +199,239 @@ function detail(c, now) {
   const button = act.href ? `<a class="fy-btn primary" href="${escape(act.href)}">${escape(act.label)}</a>`
     : act.copy ? `<button type="button" class="fy-btn primary" data-copy="${escape(act.copy)}">${escape(act.label)}: <span class="fy-mono">${escape(act.copy)}</span></button>` : "";
   return `<div class="fy-detail">
-<div class="fy-dhead"><span class="fy-tag ${c.lane}"><span class="fy-dot ${c.lane}" aria-hidden="true"></span>${tag}</span><button type="button" class="fy-x" data-close aria-label="Close"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>
+<div class="fy-dhead">${pill(c.status, tag)}<button type="button" class="fy-x" data-close aria-label="Close">${icon("x")}</button></div>
 <h2 id="fy-dtitle">${escape(c.title)}</h2>
 <p class="fy-where"><span class="fy-mono">${escape(c.repo)} / ${escape(c.worktree)}</span>${when}</p>
 ${c.message ? `<blockquote><p>${escape(c.message)}</p><small>Last message from the agent</small></blockquote>` : ""}
-${c.task || c.pr ? `<dl>${c.task ? `<dt>Task</dt><dd class="fy-mono">${escape(c.task)}</dd>` : ""}${c.pr ? `<dt>PR</dt><dd>#${escape(c.pr.number)} · ${escape(c.pr.state)}</dd><dt>Checks</dt><dd>${checks(c, { full: true })}</dd>` : ""}</dl>` : ""}
+${c.task || c.pr ? `<dl>${c.task ? `<dt>Task</dt><dd class="fy-mono">${escape(c.task)}</dd>` : ""}${c.pr ? `<dt>PR</dt><dd>#${escape(c.pr.number)} · ${escape(c.pr.state)}</dd><dt>Checks</dt><dd>${escape(c.pr.checks)}</dd>` : ""}</dl>` : ""}
 ${button || act.hint ? `<div class="fy-act">${button}${act.hint ? `<p class="fy-hint">${escape(act.hint)}</p>` : ""}</div>` : ""}
 ${links ? `<p class="fy-links">${links}</p>` : ""}
 </div>`;
 }
 
 function card(c, now) {
-  const foot = [c.lane === "reply" ? `<span class="fy-who">${escape(c.status)}</span>` : "", c.stale ? `<span class="fy-stale">Stale</span>` : "", c.pr ? `<span>PR #${escape(c.pr.number)}</span>` : "", checks(c)].join("");
   const when = age(c.since, now);
-  return `<li><button type="button" class="fy-card" data-key="${escape(c.key)}" aria-haspopup="dialog">
-<span class="fy-top1"><span class="fy-mono">${escape(c.repo)} / ${escape(c.worktree)}</span>${when ? `<span class="fy-age"><span class="fy-sr">for </span>${when}</span>` : ""}</span>
-<span class="fy-t">${escape(c.title)}</span>${foot ? `<span class="fy-foot">${foot}</span>` : ""}</button></li>`;
+  const meta = [`<span>${icon("git-branch")}<span class="fy-mono">${escape(c.repo)} / ${escape(c.worktree)}</span></span>`,
+    c.pr ? `<span>${icon("git-pull-request")}PR #${escape(c.pr.number)}</span>` : "",
+    when ? `<span>${icon("clock")}<span class="fy-sr">for </span>${when}</span>` : ""].join("");
+  return `<li><button type="button" class="fy-card${c.kind === "epic" ? " callout" : ""}" data-key="${escape(c.key)}" aria-haspopup="dialog">
+<span class="fy-t">${escape(c.title)}</span>
+<span class="fy-meta">${meta}</span>
+<span class="fy-row">${pill(c.status)}${checks(c)}</span></button></li>`;
 }
 
-// The part that refreshes: the lead line and counts, the repo filter, the tabs and the four columns.
+// What waits on you on each page, for the header's tab counts. Reviews counts drafts ready for review
+// until guided-review has an inbox of its own.
+export const waiting = (b) => ({ board: b.reply.length, reviews: b.review.length, handsFree: b.reply.some((c) => c.kind === "hands-free") ? 1 : 0 });
+
+// The header every page shares (UI.md): the logo, then a tab per page that is running, with what waits on you there.
+// links are the other running pages, from pages.mjs; the board is this page, so its tab is always there.
+const TABS = [
+  { key: "board", label: "Board", icon: "layout-dashboard", count: "board" },
+  { key: "reviews", label: "Reviews", icon: "git-pull-request", count: "reviews", page: "Guided review" },
+  { key: "handsfree", label: "Hands-free", icon: "audio-lines", count: "handsFree", page: "Hands-free" },
+];
+export function header({ links = [], waits = {} } = {}) {
+  const tabs = TABS.flatMap((t) => {
+    const href = t.page ? links.find((l) => l.name === t.page)?.href : "/";
+    if (!href) return [];
+    const n = waits[t.count] ?? 0;
+    return [`<a class="fy-tab" href="${escape(href)}"${t.page ? "" : ` aria-current="page"`} data-tab="${t.key}">${icon(t.icon)}${t.label}<span class="fy-count" data-count${n ? "" : " hidden"}>${n}<span class="fy-sr"> waiting on you</span></span></a>`];
+  }).join("");
+  return `<header class="fy-top"><div class="fy-bar"><span class="fy-brand"><span class="fy-mark">${icon("factory")}</span><span class="fy-name">Factory</span></span><nav class="fy-nav" aria-label="Factory pages">${tabs}</nav></div></header>`;
+}
+
+// The part that refreshes: the summary row, the repo filter and the four lanes. The summary carries the header's
+// counts as data attributes, so the page can update its tabs too.
 export function render(b, { now = Date.now(), repo = null } = {}) {
   const everything = LANES.flatMap((l) => b[l.key]);
   const repos = [...new Set(everything.map((c) => c.repo))].sort((x, y) => x.localeCompare(y));
   const only = repo && repos.includes(repo) ? repo : null;
   const lane = (k) => b[k].filter((c) => !only || c.repo === only);
   const n = (k) => lane(k).length;
+  const w = waiting(b);
 
-  const reply = lane("reply");
-  const oldest = reply.reduce((m, c) => (c.since != null && (m == null || c.since < m) ? c.since : m), null);
-  const lead = reply.length ? `<strong><span class="fy-dot reply" aria-hidden="true"></span>${reply.length} waiting on you</strong>${oldest != null ? `<span class="fy-sub">longest ${age(oldest, now, true)}</span>` : ""}`
-    : n("review") ? `<strong><span class="fy-dot review" aria-hidden="true"></span>${n("review")} ready for review</strong><span class="fy-sub">no one is waiting on you</span>`
-    : everything.length ? `<strong>Nothing needs you</strong>`
-    : `<strong>All clear</strong><span class="fy-sub">No agents are running and nothing is waiting.</span>`;
-  const shown = (l) => !(l.key === "reply" && reply.length) && !(l.key === "review" && !reply.length && n("review"));
-  const counts = LANES.filter(shown).map((l) => `<span><span class="fy-dot ${l.key}" aria-hidden="true"></span><b>${n(l.key)}</b> ${l.long.toLowerCase()}</span>`).join("");
-  const chip = (href, label, count, on, hot) => `<a class="fy-chip" href="${href}"${on ? ` aria-current="true"` : ""}>${hot ? `<span class="fy-dot reply" aria-hidden="true"></span>` : ""}${label} <b>${count}</b></a>`;
+  const oldest = lane("reply").reduce((m, c) => (c.since != null && (m == null || c.since < m) ? c.since : m), null);
+  const STATS = { reply: "Wait on you", review: "Ready for review", working: "Working", tidy: "Done, tidy up" };
+  const stats = LANES.map((l) => `<div class="fy-stat${l.key === "reply" && n("reply") ? " wait" : ""}"><b>${n(l.key)}</b><span>${icon(LANE_ICON[l.key])}${STATS[l.key]}</span>${
+    l.key === "reply" && oldest != null ? `<small>longest ${age(oldest, now, true)}</small>` : ""}</div>`).join("");
+  const chip = (href, label, count, on, hot) => `<a class="fy-chip" href="${href}"${on ? ` aria-current="true"` : ""}>${hot ? `<span class="fy-dot" aria-hidden="true"></span>` : ""}${label} <b>${count}</b></a>`;
   const chips = repos.length > 1 ? `<nav class="fy-filters" aria-label="Filter by repo">${chip("?", "All repos", everything.length, !only)}${repos.map((r) =>
     chip(`?repo=${encodeURIComponent(r)}`, escape(r), everything.filter((c) => c.repo === r).length, r === only, b.reply.some((c) => c.repo === r))).join("")}</nav>` : "";
 
-  // A phone opens on the most urgent lane with something in it; the page keeps whichever tab the person picked.
-  const first = (LANES.find((l) => n(l.key)) ?? LANES[0]).key;
-  const tabs = LANES.map((l) => `<button type="button" class="fy-tab${n(l.key) ? "" : " zero"}" data-lane="${l.key}" aria-pressed="${l.key === first}" aria-controls="fy-c-${l.key}"><b>${n(l.key) ? `<span class="fy-dot ${l.key}" aria-hidden="true"></span>` : ""}${n(l.key)}</b>${l.name}</button>`).join("");
-  const cols = LANES.map((l) => {
+  const lanes = LANES.map((l) => {
     const cs = lane(l.key);
-    return `<section class="fy-col" id="fy-c-${l.key}" aria-labelledby="fy-h-${l.key}">
-<h2 class="fy-chead" id="fy-h-${l.key}"><span class="fy-dot ${l.key}" aria-hidden="true"></span>${l.long} <span class="fy-n">${cs.length}</span></h2>
+    return `<section class="fy-lane ${l.key}" id="fy-c-${l.key}" aria-labelledby="fy-h-${l.key}">
+<h2 class="fy-lhead" id="fy-h-${l.key}">${icon(LANE_ICON[l.key])}${l.long} <span class="fy-n">${cs.length}</span></h2>
 ${cs.length ? `<ul class="fy-cards">${cs.map((c) => card(c, now)).join("\n")}</ul>` : `<p class="fy-empty">${l.empty}</p>`}
 </section>`;
   }).join("\n");
   const details = LANES.flatMap((l) => lane(l.key)).map((c) => `<template data-detail="${escape(c.key)}">${detail(c, now)}</template>`).join("\n");
 
-  return `<div class="fy-summary">
-<p class="fy-lead" aria-live="polite">${lead}</p>
-<p class="fy-counts">${counts}</p>
+  return `<div class="fy-summary" data-board="${w.board}" data-reviews="${w.reviews}" data-handsfree="${w.handsFree}">
+<div class="fy-stats">${stats}</div>
 ${chips}
 </div>
-<nav class="fy-tabs" aria-label="Columns">${tabs}</nav>
-<div class="fy-track"${LANES.some((l) => n(l.key)) ? "" : ` tabindex="0" role="region" aria-label="Empty columns"`}>
-${cols}
+<div class="fy-lanes">
+${lanes}
 </div>
 ${details}`;
 }
 
-// One neutral design language: zinc greys, one colour per lane used only on dots, counts and the lead line.
-const DARK = `--fy-bg: #09090b; --fy-surface: #141416; --fy-sunken: #0f0f11; --fy-hover: #1c1c1f; --fy-border: #27272a; --fy-border-strong: #3f3f46;
-  --fy-text: #fafafa; --fy-muted: #a1a1aa; --fy-faint: #8e8e98;
-  --fy-reply: #fbbf24; --fy-reply-dot: #f59e0b; --fy-reply-bg: #2d2008; --fy-review: #c4b5fd; --fy-review-dot: #8b5cf6; --fy-review-bg: #241a3d;
-  --fy-working-dot: #3b82f6; --fy-tidy-dot: #71717a;
-  --fy-pass: #4ade80; --fy-pass-bar: #22c55e; --fy-fail: #f87171; --fy-fail-bar: #ef4444; --fy-wait-bar: #3f3f46;
-  --fy-focus: #60a5fa; --fy-scrim: rgba(0, 0, 0, .6); --fy-shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.5); color-scheme: dark;`;
+// The shared tokens are a verbatim copy of UI.md's block; the repo-root test fails when they drift.
 export const STYLES = `
+/* ui-tokens:start */
 :root {
-  --fy-bg: #fafafa; --fy-surface: #ffffff; --fy-sunken: #f4f4f5; --fy-hover: #f4f4f5; --fy-border: #e4e4e7; --fy-border-strong: #d4d4d8;
-  --fy-text: #18181b; --fy-muted: #52525b; --fy-faint: #6b6b74;
-  --fy-reply: #b45309; --fy-reply-dot: #f59e0b; --fy-reply-bg: #fef3c7; --fy-review: #6d28d9; --fy-review-dot: #8b5cf6; --fy-review-bg: #ede9fe;
-  --fy-working-dot: #3b82f6; --fy-tidy-dot: #a1a1aa;
-  --fy-pass: #15803d; --fy-pass-bar: #22c55e; --fy-fail: #b91c1c; --fy-fail-bar: #ef4444; --fy-wait-bar: #d4d4d8;
-  --fy-focus: #2563eb; --fy-scrim: rgba(9, 9, 11, .4); --fy-shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.08);
+  --bg: #f7f7f8; --surface: #ffffff; --sunk: #f0f0f2; --hover: #f4f4f6;
+  --fg: #17171c; --mut: #63636e; --faint: #6b6b76; --bd: #e3e3e8; --bd-strong: #d0d0d7;
+  --accent: #4b45d6; --accent-fg: #ffffff; --accent-soft: #ecebfc; --accent-line: #c9c6f5;
+  --wait: #9a5a00; --wait-bg: #fcf0d6; --ok: #157a3d; --ok-bg: #ddf3e5;
+  --fail: #b42323; --fail-bg: #fce4e4; --idle: #5f5f6b; --idle-bg: #eeeef1;
+  --scrim: rgb(12 12 15 / .4); --shadow: 0 1px 2px rgb(20 20 30 / .05); --shadow-lg: 0 1px 2px rgb(20 20 30 / .05), 0 12px 32px rgb(20 20 30 / .12);
+  --font: "Instrument Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+  --t-xs: 11.5px; --t-sm: 12.5px; --t-base: 14px; --t-lg: 16px; --t-xl: 19px; --t-2xl: 22px;
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px;
+  --r-sm: 4px; --r: 6px; --r-lg: 8px; --r-full: 999px;
   color-scheme: light;
 }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { ${DARK} } }
-:root[data-theme="dark"] { ${DARK} }
-.fy { color: var(--fy-text); background: var(--fy-bg); font: 400 14px/1.5 Geist, "Segoe UI", system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c0c0f; --surface: #141418; --sunk: #1a1a1f; --hover: #1d1d23;
+    --fg: #ededf0; --mut: #a2a2ad; --faint: #8b8b97; --bd: #26262d; --bd-strong: #34343c;
+    --accent: #9893ff; --accent-fg: #0c0c0f; --accent-soft: #1f1d3c; --accent-line: #3b3778;
+    --wait: #f2b84b; --wait-bg: #33260b; --ok: #5ccf88; --ok-bg: #0f2a1a;
+    --fail: #f47c7c; --fail-bg: #361515; --idle: #a2a2ad; --idle-bg: #222228;
+    --scrim: rgb(0 0 0 / .6); --shadow: 0 1px 2px rgb(0 0 0 / .4); --shadow-lg: 0 1px 2px rgb(0 0 0 / .4), 0 12px 32px rgb(0 0 0 / .5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c0c0f; --surface: #141418; --sunk: #1a1a1f; --hover: #1d1d23;
+  --fg: #ededf0; --mut: #a2a2ad; --faint: #8b8b97; --bd: #26262d; --bd-strong: #34343c;
+  --accent: #9893ff; --accent-fg: #0c0c0f; --accent-soft: #1f1d3c; --accent-line: #3b3778;
+  --wait: #f2b84b; --wait-bg: #33260b; --ok: #5ccf88; --ok-bg: #0f2a1a;
+  --fail: #f47c7c; --fail-bg: #361515; --idle: #a2a2ad; --idle-bg: #222228;
+  --scrim: rgb(0 0 0 / .6); --shadow: 0 1px 2px rgb(0 0 0 / .4); --shadow-lg: 0 1px 2px rgb(0 0 0 / .4), 0 12px 32px rgb(0 0 0 / .5);
+  color-scheme: dark;
+}
+/* ui-tokens:end */
+.fy { color: var(--fg); background: var(--bg); font: 400 var(--t-base)/1.45 var(--font); -webkit-font-smoothing: antialiased; }
 .fy *, .fy *::before, .fy *::after { box-sizing: border-box; }
 :where(.fy) :where(p, h1, h2, ul) { margin: 0; padding: 0; }
 :where(.fy) a { color: inherit; }
 :where(.fy) button { font: inherit; color: inherit; }
-.fy :focus-visible { outline: 2px solid var(--fy-focus); outline-offset: 2px; border-radius: 6px; }
+.fy :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-sm); }
 .fy-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.fy-mono { font-family: "Geist Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+.fy-mono { font-family: var(--mono); font-size: 12px; }
+.ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 
-.fy-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--fy-tidy-dot); }
-.fy-dot.reply { background: var(--fy-reply-dot); } .fy-dot.review { background: var(--fy-review-dot); } .fy-dot.working { background: var(--fy-working-dot); }
+/* Header */
+.fy-top { position: sticky; top: 0; z-index: 5; background: var(--surface); border-bottom: 1px solid var(--bd); padding-top: env(safe-area-inset-top, 0px); }
+.fy-bar { display: flex; align-items: center; gap: var(--s-5); height: 52px; max-width: 1280px; margin: 0 auto; padding: 0 max(20px, env(safe-area-inset-right, 0px)) 0 max(20px, env(safe-area-inset-left, 0px)); }
+.fy-brand { display: flex; align-items: center; gap: var(--s-2); font-weight: 650; letter-spacing: -.015em; white-space: nowrap; }
+.fy-mark { width: 24px; height: 24px; border-radius: var(--r); background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; }
+.fy-mark .ic { width: 14px; height: 14px; }
+.fy-nav { display: flex; gap: 2px; align-self: stretch; min-width: 0; }
+.fy-tab { display: flex; align-items: center; gap: 7px; padding: 0 10px; color: var(--mut); font-weight: 500; position: relative; white-space: nowrap; text-decoration: none; }
+.fy-tab:hover, .fy-tab[aria-current] { color: var(--fg); }
+.fy-tab[aria-current]::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--accent); }
+.fy-count { font-size: 11px; font-weight: 600; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--r-full); display: inline-grid; place-items: center; background: var(--wait-bg); color: var(--wait); font-variant-numeric: tabular-nums; }
+.fy-count[hidden] { display: none; }
+.fy-updated { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); color: var(--mut); font-size: var(--t-sm); padding-top: var(--s-4); }
+.fy-updated a { display: inline-flex; align-items: center; gap: var(--s-1); text-underline-offset: 3px; }
+.fy-updated .ic { width: 13px; height: 13px; }
+.fy-updated time { font-variant-numeric: tabular-nums; }
+.fy-warn { margin-top: var(--s-3); font-size: 13px; color: var(--wait); background: var(--wait-bg); border-radius: var(--r-lg); padding: var(--s-2) var(--s-3); }
 
-.fy-top { padding-block: 16px 0; }
-.fy-brand { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
-.fy-brand h1 { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
-.fy-brand p { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--fy-faint); font-size: 12px; }
-.fy-brand a { color: var(--fy-muted); text-underline-offset: 3px; }
-.fy-brand time { font-variant-numeric: tabular-nums; }
-.fy-warn { margin-top: 12px; font-size: 13px; color: var(--fy-reply); background: var(--fy-reply-bg); border-radius: 8px; padding: 8px 12px; }
+/* Pills and buttons */
+.fy-pill { display: inline-flex; align-items: center; gap: var(--s-1); font-size: var(--t-xs); font-weight: 600; height: 20px; padding: 0 7px; border-radius: var(--r-sm); white-space: nowrap; }
+.fy-pill .ic { width: 12px; height: 12px; }
+.fy-pill.wait { color: var(--wait); background: var(--wait-bg); } .fy-pill.ok { color: var(--ok); background: var(--ok-bg); }
+.fy-pill.fail { color: var(--fail); background: var(--fail-bg); } .fy-pill.idle { color: var(--idle); background: var(--idle-bg); }
+.fy-pill.act { color: var(--accent); background: var(--accent-soft); }
+.fy-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: var(--r); border: 1px solid var(--bd-strong); background: var(--surface); color: var(--fg); font-size: var(--t-base); font-weight: 500; text-decoration: none; cursor: pointer; box-shadow: var(--shadow); white-space: nowrap; min-width: 0; }
+.fy-btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.fy-btn.primary:hover { background: color-mix(in srgb, var(--accent) 88%, var(--fg)); }
+.fy-btn .fy-mono { overflow: hidden; text-overflow: ellipsis; }
 
-.fy-summary { padding-bottom: 12px; border-bottom: 1px solid var(--fy-border); }
-.fy-lead { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-top: 14px; }
-.fy-lead strong { display: inline-flex; align-items: center; gap: 8px; font-size: 22px; line-height: 1.2; font-weight: 600; letter-spacing: -.02em; }
-.fy-lead strong .fy-dot { width: 10px; height: 10px; }
-.fy-sub { color: var(--fy-muted); }
-.fy-counts { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; color: var(--fy-muted); font-size: 13px; }
-.fy-counts:empty { display: none; }
-.fy-counts span { display: inline-flex; align-items: center; gap: 6px; }
-.fy-counts b { color: var(--fy-text); font-weight: 600; font-variant-numeric: tabular-nums; }
-.fy-filters { display: flex; gap: 6px; margin-top: 12px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+/* Summary row */
+.fy-summary { display: grid; gap: var(--s-3); padding-top: var(--s-4); }
+.fy-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--surface); border: 1px solid var(--bd); border-radius: var(--r-lg); box-shadow: var(--shadow); }
+.fy-stat { display: grid; align-content: start; gap: 2px; padding: var(--s-3) var(--s-4); border-left: 1px solid var(--bd); min-width: 0; }
+.fy-stat:first-child { border-left: 0; }
+.fy-stat b { font-size: var(--t-2xl); font-weight: 600; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.fy-stat span { display: flex; align-items: center; gap: 6px; color: var(--mut); font-size: var(--t-sm); }
+.fy-stat small { color: var(--mut); font-size: var(--t-sm); }
+.fy-stat.wait b { color: var(--wait); }
+.fy-filters { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
 .fy-filters::-webkit-scrollbar { display: none; }
-.fy-chip { flex: none; height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--fy-border); background: var(--fy-surface); font-size: 13px; color: var(--fy-muted); display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
-.fy-chip:hover { border-color: var(--fy-border-strong); }
-.fy-chip b { font-weight: 500; color: var(--fy-faint); font-variant-numeric: tabular-nums; }
-.fy-chip[aria-current] { background: var(--fy-text); color: var(--fy-bg); border-color: var(--fy-text); }
-.fy-chip[aria-current] b { color: inherit; opacity: .75; }
-.fy-chip .fy-dot { width: 6px; height: 6px; }
+.fy-chip { flex: none; height: 28px; padding: 0 12px; border-radius: var(--r-full); border: 1px solid var(--bd); background: var(--surface); font-size: var(--t-sm); font-weight: 500; color: var(--mut); display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.fy-chip:hover { color: var(--fg); border-color: var(--bd-strong); }
+.fy-chip b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.fy-chip[aria-current] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.fy-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--wait); flex: none; }
 
-/* Phone: one column at a time, swipe or tap a tab. Desktop: all four side by side. */
-.fy-tabs { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 8px 0; background: var(--fy-bg); border-bottom: 1px solid var(--fy-border); }
-.fy-tab { display: grid; justify-items: center; gap: 1px; padding: 6px 2px; border: 0; border-radius: 8px; background: none; cursor: pointer; color: var(--fy-muted); font-size: 12px; }
-.fy-tab b { display: inline-flex; align-items: center; gap: 5px; font-size: 17px; font-weight: 600; color: var(--fy-text); font-variant-numeric: tabular-nums; }
-.fy-tab[aria-pressed="true"] { background: var(--fy-surface); box-shadow: inset 0 0 0 1px var(--fy-border); color: var(--fy-text); }
-.fy-tab.zero b { color: var(--fy-faint); font-weight: 500; }
-.fy-track { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-top: 14px; overscroll-behavior-x: contain; }
-.fy-track::-webkit-scrollbar { display: none; }
-.fy-col { position: relative; flex: 0 0 100%; scroll-snap-align: start; min-width: 0; }
-.fy-chead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.fy-n { color: var(--fy-faint); font-weight: 500; font-variant-numeric: tabular-nums; }
-.fy-cards { list-style: none; display: grid; gap: 8px; }
-.fy-card { width: 100%; display: grid; gap: 8px; padding: 12px 14px; text-align: left; cursor: pointer; background: var(--fy-surface); border: 1px solid var(--fy-border); border-radius: 10px; }
-.fy-card:hover { border-color: var(--fy-border-strong); }
-.fy-top1 { display: flex; justify-content: space-between; gap: 10px; color: var(--fy-faint); font-size: 12px; min-width: 0; }
-.fy-top1 .fy-mono { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fy-age { flex: none; font-variant-numeric: tabular-nums; }
-.fy-t { font-weight: 500; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.fy-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; color: var(--fy-muted); font-size: 12px; }
-.fy-who { color: var(--fy-reply); font-weight: 500; }
-.fy-stale { padding: 0 6px; border-radius: 4px; background: var(--fy-reply-bg); color: var(--fy-reply); font-weight: 500; }
-.fy-empty { display: grid; place-items: center; text-align: center; padding: 28px 16px; color: var(--fy-faint); font-size: 13px; border: 1px dashed var(--fy-border-strong); border-radius: 10px; }
-@media (min-width: 900px) {
-  .fy-tabs { display: none; }
-  .fy-track { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; overflow: visible; padding-top: 20px; }
-  .fy-col { background: var(--fy-sunken); border: 1px solid var(--fy-border); border-radius: 12px; padding: 10px; align-self: start; }
-  .fy-chead { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; display: flex; align-items: center; gap: 8px; margin: 2px 4px 10px; font-size: 13px; font-weight: 600; }
+/* Lanes: 4 across, 2 below 1040px, 1 below 720px */
+.fy-lanes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-items: start; padding-top: var(--s-5); }
+.fy-lane { display: grid; gap: var(--s-2); min-width: 0; }
+.fy-lhead { display: flex; align-items: center; gap: 7px; padding: 0 2px 6px; border-bottom: 1px solid var(--bd); font-size: 13px; font-weight: 600; }
+.fy-lane.reply .fy-lhead .ic { color: var(--wait); } .fy-lane.review .fy-lhead .ic { color: var(--accent); }
+.fy-lane.working .fy-lhead .ic { color: var(--mut); } .fy-lane.tidy .fy-lhead .ic { color: var(--ok); }
+.fy-n { margin-left: auto; color: var(--mut); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.fy-cards { list-style: none; display: grid; gap: var(--s-2); }
+.fy-card { width: 100%; display: grid; gap: var(--s-2); padding: var(--s-3); text-align: left; cursor: pointer; background: var(--surface); border: 1px solid var(--bd); border-radius: var(--r-lg); box-shadow: var(--shadow); min-width: 0; }
+.fy-card:hover { border-color: var(--bd-strong); }
+.fy-card.callout { background: var(--accent-soft); border-color: var(--accent-line); }
+.fy-t { font-weight: 550; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.fy-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); color: var(--mut); font-size: 12px; min-width: 0; }
+.fy-meta > span { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; }
+.fy-meta .ic { width: 13px; height: 13px; }
+.fy-meta .fy-mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fy-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fy-empty { padding: 20px 12px; text-align: center; color: var(--mut); font-size: 13px; border: 1px dashed var(--bd-strong); border-radius: var(--r-lg); }
+@media (max-width: 1039.98px) { .fy-lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 719.98px) {
+  .fy-bar { gap: var(--s-2); padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px)); }
+  .fy-name { display: none; }
+  .fy-nav { flex: 1; justify-content: space-around; }
+  .fy-tab { padding: 0 6px; font-size: 13px; }
+  .fy-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fy-stat:nth-child(3) { border-left: 0; } .fy-stat:nth-child(n+3) { border-top: 1px solid var(--bd); }
+  .fy-lanes { grid-template-columns: 1fr; gap: 18px; }
 }
+@media (max-width: 419.98px) { .fy-tab .ic { display: none; } }
 
-.fy-checks { display: inline-flex; align-items: center; gap: 8px; color: var(--fy-muted); font-size: 12px; min-width: 0; }
-.fy-checks.failed { color: var(--fy-fail); }
-.fy-checks.ok { color: var(--fy-pass); }
-.fy-meter { display: inline-flex; width: 44px; height: 4px; border-radius: 2px; overflow: hidden; background: var(--fy-wait-bar); flex: none; gap: 1px; }
-.fy-seg { display: block; height: 100%; }
-.fy-seg.pass { background: var(--fy-pass-bar); } .fy-seg.fail { background: var(--fy-fail-bar); } .fy-seg.wait { background: var(--fy-wait-bar); }
-
-/* Detail: a bottom sheet on a phone, a side drawer on desktop */
-.fy-sheet { border: 0; padding: 0; margin: 0; max-width: none; max-height: none; background: transparent; color: var(--fy-text); }
-.fy-sheet::backdrop { background: var(--fy-scrim); }
-.fy-panel { position: fixed; left: 0; right: 0; bottom: 0; max-height: 88vh; overflow: auto; background: var(--fy-surface); border-top: 1px solid var(--fy-border); border-radius: 14px 14px 0 0; box-shadow: var(--fy-shadow);
+/* Detail: a bottom sheet on a phone, a side drawer from 820px */
+.fy-sheet { border: 0; padding: 0; margin: 0; max-width: none; max-height: none; background: transparent; color: var(--fg); }
+.fy-sheet::backdrop { background: var(--scrim); }
+.fy-panel { position: fixed; left: 0; right: 0; bottom: 0; max-height: 88vh; overflow: auto; background: var(--surface); border-top: 1px solid var(--bd); border-radius: 12px 12px 0 0; box-shadow: var(--shadow-lg);
   padding: 10px max(16px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
-.fy-grab { width: 36px; height: 4px; border-radius: 2px; background: var(--fy-border-strong); margin: 0 auto 12px; }
-@media (min-width: 900px) {
-  .fy-panel { left: auto; top: 0; width: 440px; max-height: none; border-radius: 0; border-top: 0; border-left: 1px solid var(--fy-border); padding: 20px 24px; }
+.fy-grab { width: 36px; height: 4px; border-radius: 2px; background: var(--bd-strong); margin: 0 auto 12px; }
+@media (min-width: 820px) {
+  .fy-panel { left: auto; top: 0; width: 440px; max-height: none; border-radius: 0; border-top: 0; border-left: 1px solid var(--bd); padding: 20px 24px; }
   .fy-grab { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .fy-sheet[open] .fy-panel { animation: fy-rise .18s ease-out; }
-  @media (min-width: 900px) { .fy-sheet[open] .fy-panel { animation-name: fy-slide; } }
+  @media (min-width: 820px) { .fy-sheet[open] .fy-panel { animation-name: fy-slide; } }
 }
 @keyframes fy-rise { from { transform: translateY(24px); opacity: 0; } }
 @keyframes fy-slide { from { transform: translateX(24px); opacity: 0; } }
 .fy-detail { display: grid; gap: 14px; align-content: start; }
-.fy-dhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.fy-tag { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; background: var(--fy-sunken); color: var(--fy-muted); border: 1px solid var(--fy-border); }
-.fy-tag.reply { background: var(--fy-reply-bg); color: var(--fy-reply); border-color: transparent; }
-.fy-tag.review { background: var(--fy-review-bg); color: var(--fy-review); border-color: transparent; }
-.fy-detail h2 { font-size: 18px; line-height: 1.35; font-weight: 600; letter-spacing: -.01em; text-wrap: pretty; overflow-wrap: anywhere; }
-.fy-where { margin-top: -6px; color: var(--fy-muted); font-size: 13px; overflow-wrap: anywhere; }
-.fy-detail blockquote { margin: 0; padding: 10px 12px; background: var(--fy-sunken); border: 1px solid var(--fy-border); border-radius: 8px; font-size: 13.5px; overflow-wrap: anywhere; }
-.fy-detail blockquote small { display: block; margin-top: 4px; color: var(--fy-faint); font-size: 12px; }
+.fy-dhead { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.fy-detail h2 { font-size: var(--t-xl); line-height: 1.3; font-weight: 650; letter-spacing: -.02em; text-wrap: pretty; overflow-wrap: anywhere; }
+.fy-where { margin-top: -6px; color: var(--mut); font-size: 13px; overflow-wrap: anywhere; }
+.fy-detail blockquote { margin: 0; padding: 10px 12px; background: var(--sunk); border-radius: var(--r); font-size: 13.5px; overflow-wrap: anywhere; }
+.fy-detail blockquote small { display: block; margin-top: 4px; color: var(--mut); font-size: 12px; }
 .fy-detail dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 0; font-size: 13px; }
-.fy-detail dt { color: var(--fy-faint); }
+.fy-detail dt { color: var(--mut); }
 .fy-detail dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .fy-act { display: grid; gap: 6px; }
-.fy-hint { color: var(--fy-faint); font-size: 12px; }
-.fy-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--fy-border-strong); background: var(--fy-surface); color: var(--fy-text); font-size: 14px; font-weight: 500; text-decoration: none; cursor: pointer; white-space: nowrap; }
-.fy-btn.primary { background: var(--fy-text); color: var(--fy-bg); border-color: var(--fy-text); }
-.fy-btn.primary:hover { opacity: .9; }
-.fy-btn .fy-mono { overflow: hidden; text-overflow: ellipsis; }
-.fy-x { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--fy-border); background: var(--fy-surface); cursor: pointer; display: grid; place-items: center; flex: none; }
-.fy-x:hover { background: var(--fy-hover); }
+.fy-hint { color: var(--mut); font-size: 12px; }
+.fy-x { width: 32px; height: 32px; border-radius: var(--r); border: 1px solid var(--bd); background: var(--surface); cursor: pointer; display: grid; place-items: center; flex: none; }
+.fy-x:hover { background: var(--hover); }
 .fy-links { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; }
-.fy-links a { color: var(--fy-muted); text-underline-offset: 3px; }
-.fy-links a:hover { color: var(--fy-text); }
+.fy-links a { color: var(--mut); text-underline-offset: 3px; }
+.fy-links a:hover { color: var(--fg); }
 `;
