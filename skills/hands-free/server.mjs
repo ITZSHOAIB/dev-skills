@@ -237,6 +237,10 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, { id: q.id });
   }
   if (req.method === "GET" && url.pathname === "/voice" && agentOk) return send(res, 200, { ready: voiceReady });
+  // For the factory dashboard: is a question waiting on the human, and how many behind it.
+  if (req.method === "GET" && url.pathname === "/pending" && agentOk) {
+    return send(res, 200, { current: current && { question: current.question, from: current.from }, queued: queue.length });
+  }
   if (req.method === "GET" && url.pathname === "/wait" && agentOk) {
     const id = url.searchParams.get("id");
     const ms = Number(url.searchParams.get("ms") || 240000);
