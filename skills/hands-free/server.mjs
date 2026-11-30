@@ -9,6 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { otherPages, pageLinks } from "./pages.mjs";
 
 const dir = path.dirname(fileURLToPath(import.meta.url)); // the skill: page, worker, icons
 const home = process.env.HANDS_FREE_HOME || path.join(os.homedir(), ".hands-free"); // what sessions write
@@ -169,8 +170,10 @@ const server = http.createServer(async (req, res) => {
   const agentOk = req.headers["x-agent-key"] === state.agentKey;
 
   if (req.method === "GET" && url.pathname === "/" && pageOk) {
+    const links = await otherPages("Hands-free", req.headers.host).catch(() => []);
+    const nav = links.length ? `<nav class="pages">Also running: ${pageLinks(links)}</nav>` : "";
     res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-    return res.end(page());
+    return res.end(page().replace("<!-- pages -->", nav));
   }
   if (req.method === "GET" && url.pathname === "/sw.js" && pageOk) {
     res.writeHead(200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-cache" });

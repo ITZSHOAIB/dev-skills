@@ -145,9 +145,9 @@ test("the issue link comes from the linked issue, else from the branch number", 
 });
 
 test("a card links its guided-review page when one exists", () => {
-  const reviewPage = (url) => (url === "https://github.com/me/app/pull/7" ? "http://100.1.2.3:8765/me-app-pr-7.html" : null);
+  const reviewPage = (url) => (url === "https://github.com/me/app/pull/7" ? "https://box.tail1.ts.net:8475/me-app-pr-7.html" : null);
   const b = board({ worktrees: [wt({ linkedPR: pr() })], reviewPage });
-  assert.equal(b.review[0].review, "http://100.1.2.3:8765/me-app-pr-7.html");
+  assert.equal(b.review[0].review, "https://box.tail1.ts.net:8475/me-app-pr-7.html");
 });
 
 test("cards carry their state, when it began, the PR's check counts and a stable key", () => {
@@ -252,11 +252,11 @@ test("each card opens a detail with one action that only links or copies", () =>
     wt({ linkedPR: pr() }),
     wt({ displayName: "wt-wait", agents: [agent({ state: "waiting" })] }),
     wt({ displayName: "wt-tidy", linkedPR: pr({ state: "merged", number: 9, url: "https://github.com/me/app/pull/9" }) }),
-  ], inbox, reviewPage: () => "http://h:8765/r.html" });
+  ], inbox, reviewPage: () => "https://h.t.ts.net:8475/r.html" });
   const html = render(b, { now: 0 });
   assert.match(html, /<button[^>]*class="fy-card"[^>]*data-key="/);
   assert.match(html, /<template[^>]*data-detail=/);
-  assert.match(html, /class="fy-btn primary" href="http:\/\/h:8765\/r.html">Open guided review/);
+  assert.match(html, /class="fy-btn primary" href="https:\/\/h\.t\.ts\.net:8475\/r\.html">Open guided review/);
   assert.match(html, /data-copy="task_q"[^>]*>Copy task ID/);
   assert.match(html, /data-copy="wt-wait"[^>]*>Copy worktree name/);
   assert.match(html, /href="https:\/\/github.com\/me\/app\/pull\/9">Open PR #9/);
@@ -264,13 +264,13 @@ test("each card opens a detail with one action that only links or copies", () =>
 });
 
 test("render escapes what agents wrote and links PR, issue and review", () => {
-  const b = board({ worktrees: [wt({ linkedPR: pr({ state: "open" }), agents: [agent({ lastAssistantMessage: "<script>x</script>" })] })], reviewPage: () => "http://h:8765/r.html" });
+  const b = board({ worktrees: [wt({ linkedPR: pr({ state: "open" }), agents: [agent({ lastAssistantMessage: "<script>x</script>" })] })], reviewPage: () => "https://h.t.ts.net:8475/r.html" });
   const html = render(b);
   assert.doesNotMatch(html, /<script>x/);
   assert.match(html, /&#60;script&#62;x/);
   assert.match(html, /href="https:\/\/github.com\/me\/app\/pull\/7"/);
   assert.match(html, /href="https:\/\/github.com\/me\/app\/issues\/12"/);
-  assert.match(html, /href="http:\/\/h:8765\/r.html"/);
+  assert.match(html, /href="https:\/\/h\.t\.ts\.net:8475\/r\.html"/);
 });
 
 test("render draws the checks to scale and says them in words", () => {

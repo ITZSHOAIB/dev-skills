@@ -1,29 +1,18 @@
-// Usage: node serve.mjs [port=8765]
+// Usage: node serve.mjs [port=18475]   (guided-review.mjs start runs it and puts it on the tailnet)
 // Serves reviews/: an index of all stored reviews at /, each page at /<slug>.html.
 // The one non-GET route, POST /<slug>/review, posts the page's approved findings to the PR as a /fix review.
-// Binds the Tailscale IPv4 address (tailnet only); falls back to 127.0.0.1 without Tailscale.
+// Binds 127.0.0.1 only; `tailscale serve` exposes it on the tailnet over HTTPS.
 // Restarts itself on the same port when one of this folder's .mjs files changes.
-import { execFile, execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { otherPages, pageLinks } from "./pages.mjs";
 import { servesLatest } from "./reload.mjs";
 
 const skillReviews = join(dirname(fileURLToPath(import.meta.url)), "reviews");
 const escape = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-
-// A session started from Orca on Windows often has no Tailscale on PATH, so try its default install too.
-const tailscaleBins = ["tailscale", ...(process.platform === "win32" ? ["C:\\Program Files\\Tailscale\\tailscale.exe"] : [])];
-
-function host() {
-  for (const bin of tailscaleBins) {
-    try {
-      return execFileSync(bin, ["ip", "-4"], { encoding: "utf8", windowsHide: true }).trim().split(/\r?\n/)[0];
-    } catch {}
-  }
-  return "127.0.0.1";
-}
 
 // Runs gh with optional stdin and resolves its stdout.
 function runGh(args, input) {
@@ -35,7 +24,7 @@ function runGh(args, input) {
   });
 }
 
-function index(reviews) {
+function index(reviews, links) {
   const rows = existsSync(reviews)
     ? readdirSync(reviews)
         .filter((name) => name.endsWith(".json"))
@@ -56,7 +45,7 @@ function index(reviews) {
           return `<li><a href="/${slug}.html">${escape(r.pr.title)}</a><br><small>${escape(slug)} · ${escape(kind)}${escape(tier)} · ${r.findings.length} findings (${sev("blocking")} blocking, ${sev("should-fix")} should-fix, ${sev("nit")} nit) · ${new Date(r.mtime).toLocaleString()}</small></li>`;
         })
     : [];
-  return `<!doctype html><meta charset="utf-8"><title>Guided reviews</title><style>:root{color-scheme:light dark}body{font:14px/1.6 system-ui;max-width:760px;margin:16px auto;padding:0 12px}li{margin:10px 0}small{opacity:.6}</style><h1>Guided reviews</h1><ul>${rows.join("") || "<li>No reviews yet.</li>"}</ul>`;
+  return `<!doctype html><meta charset="utf-8"><title>Guided reviews</title><style>:root{color-scheme:light dark}body{font:14px/1.6 system-ui;max-width:760px;margin:16px auto;padding:0 12px}li{margin:10px 0}small{opacity:.6}nav.pages{display:flex;gap:12px;font-size:13px;opacity:.8}</style><h1>Guided reviews</h1>${links.length ? `<nav class="pages">Also running: ${pageLinks(links)}</nav>` : ""}<ul>${rows.join("") || "<li>No reviews yet.</li>"}</ul>`;
 }
 
 // New-side lines of each file in a unified diff, the only lines a review comment can sit on.
@@ -140,7 +129,14 @@ function readBody(req) {
   });
 }
 
-export function reviewServer({ reviews = skillReviews, gh = runGh } = {}) {
+// Answer only names that mean this machine: a rebound DNS name pointing at 127.0.0.1 gets nothing.
+// tailscale serve passes the tailnet name through as Host.
+const tailnetName = /^[a-z0-9-]+\.[a-z0-9-]+\.ts\.net(:\d+)?$/i;
+const ownHost = (host = "") => /^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(host) || tailnetName.test(host);
+// The tailnet serves the page over HTTPS; this machine over plain http.
+const pageOrigin = (host = "") => `${tailnetName.test(host) ? "https" : "http"}://${host}`;
+
+export function reviewServer({ reviews = skillReviews, gh = runGh, pages = (host) => otherPages("Guided review", host) } = {}) {
   return createServer(async (req, res) => {
     const path = (() => {
       try {
@@ -149,14 +145,15 @@ export function reviewServer({ reviews = skillReviews, gh = runGh } = {}) {
         return "";
       }
     })();
+    res.setHeader("x-guided-review", "1"); // guided-review.mjs asks "are you up?"
+    if (!ownHost(req.headers.host)) return void res.writeHead(403).end("guided-review answers only on this machine and its tailnet name.");
     const post = /^\/([\w.-]+)\/review$/.exec(path)?.[1];
     if (req.method === "POST" && post) {
       const send = (status, value) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(value));
       try {
-        // Only the served page's own fetch gets through: it sends an Origin, and both Origin and Host name the bound address.
+        // Only the served page's own fetch gets through: it sends an Origin naming the address it was loaded from.
         // That turns away curl with no Origin, cross-site form posts, and DNS-rebinding pages that send their own name as Host.
-        const bound = `${req.socket.localAddress}:${req.socket.localPort}`;
-        if (req.headers.host !== bound || req.headers.origin !== `http://${bound}`) throw new HttpError(403, "Cross-site request refused");
+        if (req.headers.origin !== pageOrigin(req.headers.host)) throw new HttpError(403, "Cross-site request refused");
         if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) throw new HttpError(415, "Send JSON");
         const file = join(reviews, `${post}.json`);
         if (!existsSync(file)) throw new HttpError(404, "No such review");
@@ -175,7 +172,7 @@ export function reviewServer({ reviews = skillReviews, gh = runGh } = {}) {
     if (req.method === "GET") {
       try {
         const file = /^\/([\w.-]+\.html)$/.exec(path)?.[1];
-        body = path === "/" ? index(reviews) : file ? readFileSync(join(reviews, file)) : undefined;
+        body = path === "/" ? index(reviews, await pages(req.headers.host).catch(() => [])) : file ? readFileSync(join(reviews, file)) : undefined;
       } catch {}
     }
     if (body === undefined) return void res.writeHead(404).end("not found");
@@ -185,7 +182,13 @@ export function reviewServer({ reviews = skillReviews, gh = runGh } = {}) {
 
 // Skills are installed as links; Node resolves the link for import.meta.url but not for argv[1].
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href && servesLatest(import.meta.url)) {
-  const address = host();
-  const port = Number(process.argv[2] ?? 8765);
-  reviewServer().listen(port, address, () => console.log(`http://${address}:${port}/`));
+  const port = Number(process.argv[2] ?? 18475);
+  reviewServer()
+    .on("error", (err) => {
+      console.error(err.code === "EADDRINUSE" ? `Port ${port} is taken, so guided-review can't start.` : err.message);
+      process.exit(1);
+    })
+    .listen(port, "127.0.0.1", function () {
+      console.log(`http://127.0.0.1:${this.address().port}/`);
+    });
 }

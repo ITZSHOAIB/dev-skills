@@ -340,7 +340,7 @@ Pass a git ref, and optionally a spec. The cold read always runs here: where its
 
 <br>
 
-Each review is stored as `reviews/<slug>.html` inside the installed skill folder (git-ignored). `serve.mjs` serves an index of all of them on your Tailscale address, or `127.0.0.1` without Tailscale, and restarts itself on the same port when its code changes, so a `git pull` takes effect without a manual restart. `clean.mjs` deletes reviews of merged PRs and of branches that no longer exist, and runs at the start of every review. PR tests run in a throwaway worktree, so your checkout is untouched.
+Each review is stored as `reviews/<slug>.html` inside the installed skill folder (git-ignored). `guided-review.mjs start` serves an index of all of them at `https://<machine>.<tailnet>.ts.net:8475/`, or on `http://127.0.0.1:18475/` only without Tailscale, and `guided-review.mjs stop` takes it down. The server restarts itself on the same port when its code changes, so a `git pull` takes effect without a manual restart. Port 8765 is no longer used. `clean.mjs` deletes reviews of merged PRs and of branches that no longer exist, and runs at the start of every review. PR tests run in a throwaway worktree, so your checkout is untouched.
 
 **Needs:** `node`, `git`, and the GitHub CLI (`gh`) for PRs. Subagents for the cold, security, and verify lenses. Tailscale and Orca are optional.
 
@@ -494,9 +494,21 @@ The page is a kanban board with four columns, one per stage of the work:
 
 An epic is due when it has an unticked slice and nothing is in flight: no `ready-for-agent` or `agent-building` label, and no open `Part of #<epic>` PR. Its card says which slice is next, so it can be shaped or labelled.
 
-The top line says how many are waiting on you and the longest wait, for example "2 waiting on you · longest 1 h". Repo chips filter the board. On a phone the columns become tabs with big counts; swipe or tap to change column. Tap a card for its detail and its one action: open the guided review or PR, or copy a task ID or worktree name. Each card names the repo and worktree and links its PR, its issue, and its guided-review page when one is up. The link is `https://<machine>.<tailnet>.ts.net:8477/`, next to hands-free's 8470; without Tailscale the page is on `http://127.0.0.1:18477/` only.
+The top line says how many are waiting on you and the longest wait, for example "2 waiting on you · longest 1 h". Repo chips filter the board. On a phone the columns become tabs with big counts; swipe or tap to change column. Tap a card for its detail and its one action: open the guided review or PR, or copy a task ID or worktree name. Each card names the repo and worktree and links its PR, its issue, and its guided-review page when one is up. The link is `https://<machine>.<tailnet>.ts.net:8477/`; without Tailscale the page is on `http://127.0.0.1:18477/` only. See [The three pages](#the-three-pages) for the other ports.
 
 **Needs:** `node` and the `orca` CLI; `gh` for the epic cards. [Tailscale](https://tailscale.com) with MagicDNS and HTTPS certificates on, for the phone link.
+
+### The three pages
+
+Hands-free, guided-review and Factory each run their own page. Each binds a local port on 127.0.0.1 only, and `tailscale serve` puts it on the tailnet over HTTPS at `https://<machine>.<tailnet>.ts.net:<port>/`. If another `tailscale serve` already holds a page's tailnet port, start leaves it alone and the page stays on this machine. Each page links the other two while they run, and works without them. The Hands-free link is its bare address without the token, since the other pages ask for none: open Hands-free from the link `/hands-free` gave you.
+
+| Page | Local port | Tailnet HTTPS port | Start | Stop |
+|---|---|---|---|---|
+| Hands-free | 18470 | 8470 | `node live.mjs start` (`/hands-free`) | `node live.mjs stop` |
+| Guided review | 18475 | 8475 | `node guided-review.mjs start` (`/guided-review` runs it) | `node guided-review.mjs stop` |
+| Factory | 18477 | 8477 | `node factory.mjs start` (`/factory`) | `node factory.mjs stop` (`/factory stop`) |
+
+Each command runs from its skill's folder.
 
 ---
 

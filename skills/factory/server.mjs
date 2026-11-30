@@ -10,8 +10,9 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { board, render, STYLES } from "./board.mjs";
+import { otherPages, pageLinks } from "./pages.mjs";
 import { servesLatest } from "./reload.mjs";
-import { tailscale } from "./tailscale.mjs";
+import { portHolder, tailscale } from "./tailscale.mjs";
 
 export const PROJECT = "https://github.com/users/ITZSHOAIB/projects/1";
 const REFRESH_MS = 10000;
@@ -38,20 +39,38 @@ export const liveSources = {
     return (await res.json()).current;
   },
   epics: cached(EPICS_MS, () => readEpics(gh)),
-  // guided-review stores reviews/<owner>-<repo>-pr-<n>.html next to this skill and serves them on :8765.
+  // The other pages behind the factory that are running, for the header. Not a board section.
+  pages: (host) => otherPages("Factory", host),
+  // guided-review stores reviews/<owner>-<repo>-pr-<n>.html next to this skill and serves them; see reviewBase.
   reviewPage: async () => {
     const reviews = path.join(fs.realpathSync(dir), "..", "guided-review", "reviews");
     if (!fs.existsSync(reviews)) return () => null;
-    let host = "127.0.0.1";
-    try { host = tailscale(["ip", "-4"]).trim().split(/\r?\n/)[0]; } catch {}
-    try { await fetch(`http://${host}:8765/`, { signal: AbortSignal.timeout(1500) }); } catch { return () => null; }
+    const base = await reviewBase();
+    if (!base) return () => null;
     return (prUrl) => {
       const m = /github\.com\/([^/]+)\/([^/]+)\/pull\/(\d+)/.exec(prUrl ?? "");
       const slug = m && `${m[1]}-${m[2]}-pr-${m[3]}`.toLowerCase().replace(/[^a-z0-9.-]+/g, "-");
-      return slug && fs.existsSync(path.join(reviews, `${slug}.html`)) ? `http://${host}:8765/${slug}.html` : null;
+      return slug && fs.existsSync(path.join(reviews, `${slug}.html`)) ? `${base}/${slug}.html` : null;
     };
   },
 };
+
+// Where guided-review's pages are: its tailnet HTTPS address while `tailscale serve` points 8475 at its
+// local port 18475, else that local port. Null while nothing answers there as guided-review.
+const REVIEW_LOCAL = "http://127.0.0.1:18475";
+export async function reviewBase({ ts = tailscale, probe = fetch } = {}) {
+  try {
+    const res = await probe(`${REVIEW_LOCAL}/`, { method: "HEAD", signal: AbortSignal.timeout(1500) });
+    if (res.headers.get("x-guided-review") !== "1") return null;
+  } catch {
+    return null;
+  }
+  try {
+    const host = JSON.parse(ts(["status", "--json"])).Self.DNSName.replace(/\.$/, "");
+    if (portHolder(JSON.parse(ts(["serve", "status", "--json"])), 8475) === REVIEW_LOCAL) return `https://${host}:8475`;
+  } catch {}
+  return REVIEW_LOCAL;
+}
 
 // Open epics and open PRs across the signed-in user's repos, one search each. No gh reads as empty.
 export async function readEpics(gh) {
@@ -97,7 +116,7 @@ async function sections(sources, repo) {
   return warnings.join("\n") + render(b, { repo });
 }
 
-const page = (body) => `<!doctype html>
+const page = (body, links) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -119,7 +138,7 @@ html, body { margin: 0; background: var(--fy-bg); }
 <div class="fy-wrap">
 <header class="fy-top fy-brand">
 <h1>Factory</h1>
-<p><span>Updated <time id="fy-updated"></time> · every ${REFRESH_MS / 1000} s</span><a href="${PROJECT}">Project board</a></p>
+<p><span>Updated <time id="fy-updated"></time> · every ${REFRESH_MS / 1000} s</span><a href="${PROJECT}">Project board</a>${pageLinks(links)}</p>
 </header>
 <main id="fy-board">
 ${body}
@@ -237,7 +256,9 @@ export function factoryServer(sources = liveSources) {
     const headers = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-factory": "1" };
     if (req.method === "HEAD") return res.writeHead(200, headers).end(); // factory.mjs asks "are you up?"; skip the reads
     const body = await sections(sources, new URL(req.url, "http://x").searchParams.get("repo"));
-    res.writeHead(200, headers).end(pathname === "/" ? page(body) : body);
+    if (pathname !== "/") return res.writeHead(200, headers).end(body);
+    const links = sources.pages ? await sources.pages(req.headers.host).catch(() => []) : [];
+    res.writeHead(200, headers).end(page(body, links));
   });
 }
 

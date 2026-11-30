@@ -7,7 +7,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { cached, factoryServer, readEpics, withTimes } from "./server.mjs";
+import { cached, factoryServer, readEpics, reviewBase, withTimes } from "./server.mjs";
 
 const skill = path.dirname(fileURLToPath(import.meta.url));
 // The first line the server prints, or "" when it exits or stays silent.
@@ -199,4 +199,29 @@ test("a due epic shows on the page under Waiting on you", async (t) => {
   const s = await listen({ epics: async () => ({ issues: [epic], prs: [] }) });
   t.after(s.close);
   assert.match(await (await fetch(`${s.base}/board`)).text(), /Slice 1 of #5 is next/);
+});
+
+// guided-review serves on local 18475; its links are its tailnet address while tailscale serve points 8475 at it.
+test("guided-review's links use its tailnet HTTPS address, or its local one, and none while it is down", async () => {
+  const up = async (url) => ({ headers: new Headers(url === "http://127.0.0.1:18475/" ? { "x-guided-review": "1" } : {}) });
+  const ts = (holder) => (args) =>
+    args[0] === "status" ? JSON.stringify({ Self: { DNSName: "box.tail1.ts.net." } })
+      : JSON.stringify({ Web: holder ? { "box.tail1.ts.net:8475": { Handlers: { "/": { Proxy: holder } } } } : {} });
+  assert.equal(await reviewBase({ ts: ts("http://127.0.0.1:18475"), probe: up }), "https://box.tail1.ts.net:8475");
+  assert.equal(await reviewBase({ ts: ts("http://127.0.0.1:9999"), probe: up }), "http://127.0.0.1:18475");
+  assert.equal(await reviewBase({ ts: () => { throw new Error("no tailscale"); }, probe: up }), "http://127.0.0.1:18475");
+  assert.equal(await reviewBase({ ts: ts("http://127.0.0.1:18475"), probe: async () => ({ headers: new Headers() }) }), null);
+  assert.equal(await reviewBase({ ts: ts("http://127.0.0.1:18475"), probe: async () => { throw new Error("refused"); } }), null);
+});
+
+test("the page header links the other pages that are running, and none when none is", async (t) => {
+  const asked = [];
+  const s = await listen({ worktrees: async () => [], pages: async (host) => (asked.push(host), [{ name: "Guided review", href: "http://127.0.0.1:18475/" }]) });
+  t.after(s.close);
+  const html = await (await fetch(`${s.base}/`)).text();
+  assert.match(html, /<a href="http:\/\/127\.0\.0\.1:18475\/">Guided review<\/a>/);
+  assert.deepEqual(asked, [new URL(s.base).host]);
+  const alone = await listen({ worktrees: async () => [] });
+  t.after(alone.close);
+  assert.doesNotMatch(await (await fetch(`${alone.base}/`)).text(), /18475/);
 });

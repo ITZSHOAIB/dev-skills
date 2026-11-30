@@ -13,3 +13,9 @@ export function tailscale(args, { run = execFileSync, exists = existsSync, platf
     return run(WINDOWS_EXE, args, { encoding: "utf8", windowsHide: true });
   }
 }
+
+// What `tailscale serve` already proxies an HTTPS port to, from `tailscale serve status --json`.
+export function portHolder(status, port) {
+  const key = Object.keys(status?.Web ?? {}).find((k) => k.endsWith(`:${port}`));
+  return key ? status.Web[key].Handlers?.["/"]?.Proxy ?? null : null;
+}
