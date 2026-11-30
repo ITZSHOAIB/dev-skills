@@ -9,12 +9,15 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { otherPages, pageLinks } from "./pages.mjs";
+import { header, otherPages, SHARED_STYLES } from "./pages.mjs";
+import { SPRITE } from "./icons.mjs";
 
 const dir = path.dirname(fileURLToPath(import.meta.url)); // the skill: page, worker, icons
 const home = process.env.HANDS_FREE_HOME || path.join(os.homedir(), ".hands-free"); // what sessions write
 const state = JSON.parse(fs.readFileSync(path.join(home, "state.json"), "utf8"));
-const page = () => fs.readFileSync(path.join(dir, "page.html"), "utf8");
+// The page and the tokenless landing share the header, styles and icons with the other skills' pages.
+const page = (file, top) => fs.readFileSync(path.join(dir, file), "utf8")
+  .replace("/* shared-styles */", () => SHARED_STYLES).replace("<!-- sprite -->", () => SPRITE).replace("<!-- header -->", () => top);
 const transcript = path.join(home, "transcript.md");
 
 // Alerts: Web Push to every phone that turned them on. The keys and subscriptions live in
@@ -169,11 +172,11 @@ const server = http.createServer(async (req, res) => {
   const pageOk = url.searchParams.get("t") === state.token;
   const agentOk = req.headers["x-agent-key"] === state.agentKey;
 
-  if (req.method === "GET" && url.pathname === "/" && pageOk) {
+  // Without the token, / says where the real link is, so the other pages' Hands-free tab never lands on a blank 404.
+  if (req.method === "GET" && url.pathname === "/") {
     const links = await otherPages("Hands-free", req.headers.host).catch(() => []);
-    const nav = links.length ? `<nav class="pages">Also running: ${pageLinks(links)}</nav>` : "";
     res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-    return res.end(page().replace("<!-- pages -->", nav));
+    return res.end(page(pageOk ? "page.html" : "landing.html", header("Hands-free", { links })));
   }
   if (req.method === "GET" && url.pathname === "/sw.js" && pageOk) {
     res.writeHead(200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-cache" });

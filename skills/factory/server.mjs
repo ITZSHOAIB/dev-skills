@@ -9,9 +9,9 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { board, header, render, waiting, STYLES } from "./board.mjs";
+import { board, render, waiting, STYLES } from "./board.mjs";
 import { icon, SPRITE } from "./icons.mjs";
-import { otherPages } from "./pages.mjs";
+import { header, otherPages } from "./pages.mjs";
 import { servesLatest } from "./reload.mjs";
 import { portHolder, tailscale } from "./tailscale.mjs";
 
@@ -42,7 +42,8 @@ export const liveSources = {
   epics: cached(EPICS_MS, () => readEpics(gh)),
   // The other pages behind the factory that are running, for the header. Not a board section.
   pages: (host) => otherPages("Factory", host),
-  // guided-review stores reviews/<owner>-<repo>-pr-<n>.html next to this skill and serves them; see reviewBase.
+  // guided-review stores reviews/<owner>-<repo>-pr-<n>.json next to this skill, and opens each in its inbox at /#<slug>;
+  // see reviewBase.
   reviewPage: async () => {
     const reviews = path.join(fs.realpathSync(dir), "..", "guided-review", "reviews");
     if (!fs.existsSync(reviews)) return () => null;
@@ -51,7 +52,7 @@ export const liveSources = {
     return (prUrl) => {
       const m = /github\.com\/([^/]+)\/([^/]+)\/pull\/(\d+)/.exec(prUrl ?? "");
       const slug = m && `${m[1]}-${m[2]}-pr-${m[3]}`.toLowerCase().replace(/[^a-z0-9.-]+/g, "-");
-      return slug && fs.existsSync(path.join(reviews, `${slug}.html`)) ? `${base}/${slug}.html` : null;
+      return slug && fs.existsSync(path.join(reviews, `${slug}.json`)) ? `${base}/#${slug}` : null;
     };
   },
 };
@@ -138,7 +139,7 @@ html, body { margin: 0; background: var(--bg); }
 <body>
 ${SPRITE}
 <div class="fy fy-page">
-${header({ links, waits })}
+${header("Factory", { links, waits })}
 <div class="fy-wrap">
 <main>
 <h1 class="fy-sr">Factory board</h1>

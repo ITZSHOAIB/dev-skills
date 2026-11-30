@@ -2,6 +2,7 @@
 // Pure: server.mjs gathers the data on each request and passes it in.
 // The markup and STYLES are scoped under .fy; the colours, type and spacing are UI.md's shared tokens.
 import { icon } from "./icons.mjs";
+import { SHARED_STYLES } from "./pages.mjs";
 
 const WAITING = new Set(["blocked", "waiting"]);
 const STALE_MS = 60 * 60000;
@@ -224,23 +225,6 @@ function card(c, now) {
 // until guided-review has an inbox of its own.
 export const waiting = (b) => ({ board: b.reply.length, reviews: b.review.length, handsFree: b.reply.some((c) => c.kind === "hands-free") ? 1 : 0 });
 
-// The header every page shares (UI.md): the logo, then a tab per page that is running, with what waits on you there.
-// links are the other running pages, from pages.mjs; the board is this page, so its tab is always there.
-const TABS = [
-  { key: "board", label: "Board", icon: "layout-dashboard", count: "board" },
-  { key: "reviews", label: "Reviews", icon: "git-pull-request", count: "reviews", page: "Guided review" },
-  { key: "handsfree", label: "Hands-free", icon: "audio-lines", count: "handsFree", page: "Hands-free" },
-];
-export function header({ links = [], waits = {} } = {}) {
-  const tabs = TABS.flatMap((t) => {
-    const href = t.page ? links.find((l) => l.name === t.page)?.href : "/";
-    if (!href) return [];
-    const n = waits[t.count] ?? 0;
-    return [`<a class="fy-tab" href="${escape(href)}"${t.page ? "" : ` aria-current="page"`} data-tab="${t.key}">${icon(t.icon)}${t.label}<span class="fy-count" data-count${n ? "" : " hidden"}>${n}<span class="fy-sr"> waiting on you</span></span></a>`];
-  }).join("");
-  return `<header class="fy-top"><div class="fy-bar"><span class="fy-brand"><span class="fy-mark">${icon("factory")}</span><span class="fy-name">Factory</span></span><nav class="fy-nav" aria-label="Factory pages">${tabs}</nav></div></header>`;
-}
-
 // The part that refreshes: the summary row, the repo filter and the four lanes. The summary carries the header's
 // counts as data attributes, so the page can update its tabs too.
 export function render(b, { now = Date.now(), repo = null } = {}) {
@@ -320,28 +304,8 @@ export const STYLES = `
   color-scheme: dark;
 }
 /* ui-tokens:end */
-.fy { color: var(--fg); background: var(--bg); font: 400 var(--t-base)/1.45 var(--font); -webkit-font-smoothing: antialiased; }
-.fy *, .fy *::before, .fy *::after { box-sizing: border-box; }
-:where(.fy) :where(p, h1, h2, ul) { margin: 0; padding: 0; }
-:where(.fy) a { color: inherit; }
-:where(.fy) button { font: inherit; color: inherit; }
-.fy :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-sm); }
-.fy-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.fy-mono { font-family: var(--mono); font-size: 12px; }
-.ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+${SHARED_STYLES}
 
-/* Header */
-.fy-top { position: sticky; top: 0; z-index: 5; background: var(--surface); border-bottom: 1px solid var(--bd); padding-top: env(safe-area-inset-top, 0px); }
-.fy-bar { display: flex; align-items: center; gap: var(--s-5); height: 52px; max-width: 1280px; margin: 0 auto; padding: 0 max(20px, env(safe-area-inset-right, 0px)) 0 max(20px, env(safe-area-inset-left, 0px)); }
-.fy-brand { display: flex; align-items: center; gap: var(--s-2); font-weight: 650; letter-spacing: -.015em; white-space: nowrap; }
-.fy-mark { width: 24px; height: 24px; border-radius: var(--r); background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; }
-.fy-mark .ic { width: 14px; height: 14px; }
-.fy-nav { display: flex; gap: 2px; align-self: stretch; min-width: 0; }
-.fy-tab { display: flex; align-items: center; gap: 7px; padding: 0 10px; color: var(--mut); font-weight: 500; position: relative; white-space: nowrap; text-decoration: none; }
-.fy-tab:hover, .fy-tab[aria-current] { color: var(--fg); }
-.fy-tab[aria-current]::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--accent); }
-.fy-count { font-size: 11px; font-weight: 600; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--r-full); display: inline-grid; place-items: center; background: var(--wait-bg); color: var(--wait); font-variant-numeric: tabular-nums; }
-.fy-count[hidden] { display: none; }
 .fy-updated { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); color: var(--mut); font-size: var(--t-sm); padding-top: var(--s-4); }
 .fy-updated a { display: inline-flex; align-items: center; gap: var(--s-1); text-underline-offset: 3px; }
 .fy-updated .ic { width: 13px; height: 13px; }
@@ -401,10 +365,6 @@ export const STYLES = `
 /* Phone: one lane at a time; tap a tab or swipe. The tabs stick under the header and carry the counts. */
 @media (max-width: 719.98px) {
   .fy-lane { position: relative; }
-  .fy-bar { gap: var(--s-3); padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); }
-  .fy-name { display: none; }
-  .fy-nav { flex: 1; }
-  .fy-tab { flex: 1 1 0; justify-content: center; gap: 5px; padding: 0 2px; font-size: 13px; }
   .fy-stats { display: none; }
   .fy-summary { padding-top: var(--s-3); }
   .fy-ltabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-1); position: sticky; top: calc(52px + env(safe-area-inset-top, 0px)); z-index: 4;
@@ -419,7 +379,6 @@ export const STYLES = `
   .fy-lane { flex: 0 0 100%; scroll-snap-align: start; }
   .fy-lhead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; padding: 0; border: 0; }
 }
-@media (max-width: 419.98px) { .fy-tab .ic { display: none; } }
 
 /* Detail: a bottom sheet on a phone, a side drawer from 820px */
 .fy-sheet { border: 0; padding: 0; margin: 0; max-width: none; max-height: none; background: transparent; color: var(--fg); }

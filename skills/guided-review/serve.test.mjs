@@ -238,17 +238,76 @@ test("pages answer only this machine's and the tailnet's names, against DNS rebi
     assert.equal(await raw(s.base, { path: `/${review.slug}.html`, headers: { host } }), 200, host);
 });
 
-test("the index links the other pages that are running, and none when none is", async (t) => {
+test("the inbox carries the shared header, with a tab for each other page that runs, and every review", async (t) => {
   const asked = [];
   const pages = async (host) => (asked.push(host), [{ name: "Factory", href: "http://127.0.0.1:18477/" }]);
   const s = await listen(stubGh().gh, pages);
   t.after(s.close);
   const html = await (await fetch(`${s.base}/`)).text();
-  assert.match(html, /<nav class="pages">Also running: <a href="http:\/\/127\.0\.0\.1:18477\/">Factory<\/a><\/nav>/);
+  assert.match(html, /<header class="fy-top">/);
+  assert.match(html, /<a class="fy-tab" href="\/" aria-current="page" data-tab="reviews">/);
+  assert.match(html, /<a class="fy-tab" href="http:\/\/127\.0\.0\.1:18477\/" data-tab="board">/);
+  assert.match(html, /<symbol id="i-inbox"/);
+  assert.match(html, /"slug":"acme-app-pr-7"/);
   assert.deepEqual(asked, [new URL(s.base).host]);
   const alone = await listen(stubGh().gh);
   t.after(alone.close);
-  assert.doesNotMatch(await (await fetch(`${alone.base}/`)).text(), /<nav/);
+  assert.doesNotMatch(await (await fetch(`${alone.base}/`)).text(), /data-tab="board"/);
+});
+
+test("the inbox groups by what it keeps in this browser, and links each review at /#<slug>", async () => {
+  const html = readFileSync(join(skill, "inbox.html"), "utf8");
+  for (const group of ["Needs you", "Re-review ready", "Ready to post", "Fixing", "Done"]) assert.ok(html.includes(`"${group}"`), group);
+  assert.match(html, /localStorage\.getItem\(r\.store\)/, "choices come from the key the review page saves to");
+  assert.match(html, /href="#\$\{esc\(r\.slug\)\}"/);
+  assert.match(html, /addEventListener\("storage"/, "a choice in the open review regroups the list");
+  assert.match(html, /fetch\("\/reviews\.json"/, "the list updates itself");
+  assert.match(html, /\.gr-inbox\[data-pane="list"\] \.gr-detail, \.gr-inbox\[data-pane="detail"\] \.gr-list \{ display: none; \}/, "a phone shows one pane at a time");
+});
+
+test("/reviews.json lists each review with the keys its choices are saved under", async (t) => {
+  const s = await listen(stubGh().gh);
+  t.after(s.close);
+  const res = await fetch(`${s.base}/reviews.json`);
+  assert.match(res.headers.get("content-type"), /application\/json/);
+  const [r] = await res.json();
+  assert.equal(r.slug, "acme-app-pr-7");
+  assert.equal(r.ref, "app#7");
+  assert.equal(r.repo, "app");
+  assert.equal(r.sha, "abc123");
+  assert.equal(r.store, "guided-review:https://github.com/acme/app/pull/7");
+  assert.deepEqual(r.findings[0], { key: "src/export.js:12\nCrashes on an empty list.", sev: "blocking" });
+});
+
+test("a review renders from its JSON under the header, and alone inside the inbox", async (t) => {
+  const s = await listen(stubGh().gh, async () => [{ name: "Factory", href: "http://127.0.0.1:18477/" }]);
+  t.after(s.close);
+  const page = await (await fetch(`${s.base}/${review.slug}.html`)).text();
+  assert.match(page, /<header class="fy-top">[\s\S]*data-tab="board"/);
+  assert.match(page, /"title":"Add export"/);
+  assert.match(page, /<symbol id="i-check"/);
+  const embed = await (await fetch(`${s.base}/${review.slug}.html?embed=1`)).text();
+  assert.doesNotMatch(embed, /<header class="fy-top">/);
+  assert.match(embed, /"title":"Add export"/);
+  assert.equal((await fetch(`${s.base}/nobody-pr-1.html`)).status, 404);
+});
+
+test("the review page has a two-way toggle per finding, a progress bar, and a sticky action bar", () => {
+  const html = readFileSync(join(skill, "template.html"), "utf8");
+  assert.match(html, /\.gr-decide button\[aria-pressed="true"\]\.a/);
+  assert.match(html, /<div class="gr-progress" id="progress" aria-hidden="true">/);
+  assert.match(html, /\.gr-bar \{ position: sticky; bottom: 0;/);
+  const phone = /@media \(max-width: 819\.98px\) \{([^@]*)\n\}/.exec(html)?.[1] ?? "";
+  assert.match(phone, /\.gr-bar \.fy-btn \{ flex: 1;/, "action buttons fill the width");
+  assert.match(phone, /\.gr-decide button \{ flex: 1;/);
+  assert.match(html, /\.gr pre\.shape \{ white-space: pre;/, "code scrolls inside its card");
+});
+
+test("JSON in a page can't close its script block", async () => {
+  const { reviewPage } = await import("./render.mjs");
+  const html = reviewPage({ ...review, pr: { ...review.pr, title: "</script><script>alert(1)</script>" } });
+  assert.doesNotMatch(html, /<\/script><script>alert/);
+  assert.match(html, /\u003c\/script>/);
 });
 
 test("Post review is the only non-GET route", async (t) => {
@@ -260,4 +319,13 @@ test("Post review is the only non-GET route", async (t) => {
   assert.equal((await fetch(`${s.base}/${review.slug}/review`, { method: "PUT" })).status, 404);
   assert.equal((await fetch(`${s.base}/${review.slug}/review`)).status, 404);
   assert.equal(calls.length, 0);
+});
+
+// The pages' scripts are never run by these tests, so at least make sure they parse.
+test("the review page's and the inbox's scripts parse", async () => {
+  const { Script } = await import("node:vm");
+  for (const file of ["template.html", "inbox.html"]) {
+    const html = readFileSync(join(dirname(fileURLToPath(import.meta.url)), file), "utf8");
+    for (const [, js] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) assert.doesNotThrow(() => new Script(js), file);
+  }
 });

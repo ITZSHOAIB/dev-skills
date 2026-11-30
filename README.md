@@ -340,7 +340,7 @@ Pass a git ref, and optionally a spec. The cold read always runs here: where its
 
 <br>
 
-Each review is stored as `reviews/<slug>.html` inside the installed skill folder (git-ignored). `guided-review.mjs start` serves an index of all of them at `https://<machine>.<tailnet>.ts.net:8475/`, or on `http://127.0.0.1:18475/` only without Tailscale, and `guided-review.mjs stop` takes it down. The server restarts itself on the same port when its code changes, so a `git pull` takes effect without a manual restart. Port 8765 is no longer used. `clean.mjs` deletes reviews of merged PRs and of branches that no longer exist, and runs at the start of every review. PR tests run in a throwaway worktree, so your checkout is untouched.
+Each review is stored as `reviews/<slug>.json` (and a standalone `.html` copy) inside the installed skill folder (git-ignored). `guided-review.mjs start` serves an inbox of all of them, grouped by what each needs from you, at `https://<machine>.<tailnet>.ts.net:8475/`, or on `http://127.0.0.1:18475/` only without Tailscale, and `guided-review.mjs stop` takes it down. The server restarts itself on the same port when its code changes, so a `git pull` takes effect without a manual restart. Port 8765 is no longer used. `clean.mjs` deletes reviews of merged PRs and of branches that no longer exist, and runs at the start of every review. PR tests run in a throwaway worktree, so your checkout is untouched.
 
 **Needs:** `node`, `git`, and the GitHub CLI (`gh`) for PRs. Subagents for the cold, security, and verify lenses. Tailscale and Orca are optional.
 
@@ -500,7 +500,7 @@ A summary row counts each column, and the waiting count says the longest wait, f
 
 ### The three pages
 
-Hands-free, guided-review and Factory each run their own page. Each binds a local port on 127.0.0.1 only, and `tailscale serve` puts it on the tailnet over HTTPS at `https://<machine>.<tailnet>.ts.net:<port>/`. If another `tailscale serve` already holds a page's tailnet port, start leaves it alone and the page stays on this machine. Each page links the other two while they run, and works without them. Factory shows them as tabs in its header (Board, Reviews, Hands-free), each with a count of what waits on you there. The shared look is set out in [UI.md](UI.md). Factory follows it; hands-free and guided-review are moving to it. The Hands-free link is its bare address without the token, since the other pages ask for none: open Hands-free from the link `/hands-free` gave you.
+Hands-free, guided-review and Factory each run their own page. Each binds a local port on 127.0.0.1 only, and `tailscale serve` puts it on the tailnet over HTTPS at `https://<machine>.<tailnet>.ts.net:<port>/`. If another `tailscale serve` already holds a page's tailnet port, start leaves it alone and the page stays on this machine. Each page links the other two while they run, and works without them. All three share one header with a tab per running page (Board, Reviews, Hands-free), each with a count of what waits on you there, and one look, set out in [UI.md](UI.md). The Hands-free tab is its bare address without the token, since the other pages ask for none; that address shows a page saying to open Hands-free from the link `/hands-free` gave you.
 
 | Page | Local port | Tailnet HTTPS port | Start | Stop |
 |---|---|---|---|---|

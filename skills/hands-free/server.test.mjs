@@ -48,13 +48,31 @@ test("GET /pending needs the agent key", async (t) => {
   assert.equal((await s.call("GET", "/pending", undefined, "wrong")).status, 404);
 });
 
-// Which pages run depends on this machine, so check the shape: links to the others, or no nav at all
-// (a hidden one would still take its padding, since .pages sets display).
-test("the page links the other pages that are running, and leaves the nav out when none is", async (t) => {
+// The page comes in the shared look: header with the Hands-free tab current, the shared sprite and styles filled in.
+test("the page carries the shared header, styles and icons, with Hands-free as the current tab", async (t) => {
   const s = await start();
   t.after(s.stop);
   const html = await s.page();
-  assert.ok(!html.includes("<!-- pages -->"), "the placeholder is left in the page");
-  const navs = html.match(/<nav class="pages"[^>]*>.*?<\/nav>/g) ?? [];
-  for (const nav of navs) assert.match(nav, /^<nav class="pages">Also running: (<a href="[^"]+">(Guided review|Factory)<\/a>)+<\/nav>$/);
+  for (const hole of ["<!-- header -->", "<!-- sprite -->", "/* shared-styles */"]) assert.ok(!html.includes(hole), `${hole} is left in the page`);
+  assert.match(html, /<header class="fy-top"[\s\S]*?<a [^>]*href="\/" aria-current="page"[^>]*>[\s\S]*?Hands-free/);
+  for (const [, id] of html.matchAll(/href="#(i-[a-z-]+)"/g)) assert.ok(html.includes(`<symbol id="${id}"`), `${id} is in the sprite`);
+  assert.ok(!html.includes("<canvas"), "the orb is flat now, not drawn");
+});
+
+test("without the token, / is a landing page in the same look, not the app", async (t) => {
+  const s = await start();
+  t.after(s.stop);
+  const res = await s.call("GET", "/");
+  const html = await res.text();
+  assert.equal(res.status, 200);
+  assert.match(html, /Hands-free is running/);
+  assert.match(html, /<header class="fy-top"/);
+  assert.ok(!html.includes('id="talk"'), "the app needs the token");
+});
+
+// The page's script is never run by these tests, so at least make sure it parses.
+test("the page's script parses", async () => {
+  const { Script } = await import("node:vm");
+  const html = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "page.html"), "utf8");
+  for (const [, js] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) assert.doesNotThrow(() => new Script(js));
 });

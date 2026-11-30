@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Hands-free</title>
+<style>
+/* ui-tokens:start */
+:root {
+  --bg: #f7f7f8; --surface: #ffffff; --sunk: #f0f0f2; --hover: #f4f4f6;
+  --fg: #17171c; --mut: #63636e; --faint: #6b6b76; --bd: #e3e3e8; --bd-strong: #d0d0d7;
+  --accent: #4b45d6; --accent-fg: #ffffff; --accent-soft: #ecebfc; --accent-line: #c9c6f5;
+  --wait: #9a5a00; --wait-bg: #fcf0d6; --ok: #157a3d; --ok-bg: #ddf3e5;
+  --fail: #b42323; --fail-bg: #fce4e4; --idle: #5f5f6b; --idle-bg: #eeeef1;
+  --scrim: rgb(12 12 15 / .4); --shadow: 0 1px 2px rgb(20 20 30 / .05); --shadow-lg: 0 1px 2px rgb(20 20 30 / .05), 0 12px 32px rgb(20 20 30 / .12);
+  --font: "Instrument Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+  --t-xs: 11.5px; --t-sm: 12.5px; --t-base: 14px; --t-lg: 16px; --t-xl: 19px; --t-2xl: 22px;
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px;
+  --r-sm: 4px; --r: 6px; --r-lg: 8px; --r-full: 999px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c0c0f; --surface: #141418; --sunk: #1a1a1f; --hover: #1d1d23;
+    --fg: #ededf0; --mut: #a2a2ad; --faint: #8b8b97; --bd: #26262d; --bd-strong: #34343c;
+    --accent: #9893ff; --accent-fg: #0c0c0f; --accent-soft: #1f1d3c; --accent-line: #3b3778;
+    --wait: #f2b84b; --wait-bg: #33260b; --ok: #5ccf88; --ok-bg: #0f2a1a;
+    --fail: #f47c7c; --fail-bg: #361515; --idle: #a2a2ad; --idle-bg: #222228;
+    --scrim: rgb(0 0 0 / .6); --shadow: 0 1px 2px rgb(0 0 0 / .4); --shadow-lg: 0 1px 2px rgb(0 0 0 / .4), 0 12px 32px rgb(0 0 0 / .5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c0c0f; --surface: #141418; --sunk: #1a1a1f; --hover: #1d1d23;
+  --fg: #ededf0; --mut: #a2a2ad; --faint: #8b8b97; --bd: #26262d; --bd-strong: #34343c;
+  --accent: #9893ff; --accent-fg: #0c0c0f; --accent-soft: #1f1d3c; --accent-line: #3b3778;
+  --wait: #f2b84b; --wait-bg: #33260b; --ok: #5ccf88; --ok-bg: #0f2a1a;
+  --fail: #f47c7c; --fail-bg: #361515; --idle: #a2a2ad; --idle-bg: #222228;
+  --scrim: rgb(0 0 0 / .6); --shadow: 0 1px 2px rgb(0 0 0 / .4); --shadow-lg: 0 1px 2px rgb(0 0 0 / .4), 0 12px 32px rgb(0 0 0 / .5);
+  color-scheme: dark;
+}
+/* ui-tokens:end */
+  /* shared-styles */
+  body { margin: 0; background: var(--bg); }
+  .hf-land { max-width: 28rem; margin: 12vh auto 0; padding: 0 16px; text-align: center; display: grid; justify-items: center; gap: 12px; }
+  .hf-land .mark { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); margin-bottom: 8px; }
+  .hf-land .mark .ic { width: 26px; height: 26px; stroke-width: 1.75; }
+  .hf-land h1 { font-size: var(--t-xl); font-weight: 650; letter-spacing: -.015em; }
+  .hf-land p { color: var(--mut); }
+</style>
+</head>
+<body>
+<!-- sprite -->
+<div class="fy">
+<!-- header -->
+<main class="hf-land">
+  <div class="mark"><svg class="ic" aria-hidden="true"><use href="#i-audio-lines"/></svg></div>
+  <h1>Hands-free is running</h1>
+  <p>Open the link from your agent session to talk with it. That link carries the key this page needs.</p>
+</main>
+</div>
+</body>
+</html>

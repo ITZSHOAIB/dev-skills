@@ -113,6 +113,12 @@ Icons are 16px (14px in small controls, 12px in pills), stroke 1.75, `currentCol
 - **List item.** A row with a title and a meta line, 8 to 10px padding, `--hover` on hover, `--accent-soft` when it is the open one (`aria-current="true"`).
 - **Focus.** Every control shows `outline: 2px solid var(--accent); outline-offset: 2px` on `:focus-visible`.
 
+### Pages
+
+- **Reviews inbox** (`/` of guided-review). A 300px list beside the open review. The list groups reviews by what they need: **Needs you**, **Re-review ready** (posted, or a later self round), **Ready to post** (every finding decided, one or more approved), **Fixing** (posted on the current head commit), and **Done** (nothing to approve), which starts collapsed. Repo chips filter it, and the chosen repo is kept in the browser. Each review has its own link, `/#<slug>`, and one is open at a time in a frame. The list reads the same browser storage the review page saves choices in, so it regroups as you decide, and it polls `/reviews.json` so new and rebuilt reviews appear by themselves. Below 820px the list and the review are one pane at a time, with a back link.
+- **Review page** (`/<slug>.html`). The PR's meta line and title, a progress bar of findings decided, then the sections. Each finding is a card with a segmented **Approve / Dismiss** control. A sticky bar at the bottom holds the count and **Copy prompt** / **Post review**. Below 820px code scrolls inside its card and the bar's buttons fill the width.
+- **Hands-free.** A flat orb: `--accent-soft` at rest, `--accent` while the agent talks or you do, `--sunk` offline. A ring sits around it; a second ring pulses outward only while listening, and the orb swells a little with the agent's voice. Under reduced motion it holds still. The question sits in a card with the recommendation as a tappable callout. From 820px the conversation is a 320px panel to the right; below it, it sits under the question, and the recommendation's button fills the width.
+
 ## Widths
 
 | Breakpoint | What changes |

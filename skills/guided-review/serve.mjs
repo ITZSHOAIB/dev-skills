@@ -1,18 +1,19 @@
 // Usage: node serve.mjs [port=18475]   (guided-review.mjs start runs it and puts it on the tailnet)
-// Serves reviews/: an index of all stored reviews at /, each page at /<slug>.html.
+// Serves reviews/: the inbox of every stored review at /, its list at /reviews.json, and each review at /<slug>.html,
+// rendered from reviews/<slug>.json under the shared header (without it, for the inbox's frame, at ?embed=1).
 // The one non-GET route, POST /<slug>/review, posts the page's approved findings to the PR as a /fix review.
 // Binds 127.0.0.1 only; `tailscale serve` exposes it on the tailnet over HTTPS.
 // Restarts itself on the same port when one of this folder's .mjs files changes.
 import { execFile } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { createServer } from "node:http";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { otherPages, pageLinks } from "./pages.mjs";
+import { header, otherPages } from "./pages.mjs";
 import { servesLatest } from "./reload.mjs";
+import { inboxPage, reviewPage } from "./render.mjs";
 
 const skillReviews = join(dirname(fileURLToPath(import.meta.url)), "reviews");
-const escape = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // Runs gh with optional stdin and resolves its stdout.
 function runGh(args, input) {
@@ -24,28 +25,35 @@ function runGh(args, input) {
   });
 }
 
-function index(reviews, links) {
-  const rows = existsSync(reviews)
-    ? readdirSync(reviews)
-        .filter((name) => name.endsWith(".json"))
-        .flatMap((name) => {
-          try {
-            const review = JSON.parse(readFileSync(join(reviews, name), "utf8"));
-            return review.pr && Array.isArray(review.findings) ? [{ name, mtime: statSync(join(reviews, name)).mtimeMs, ...review }] : [];
-          } catch {
-            return [];
-          }
-        })
-        .sort((a, b) => b.mtime - a.mtime)
-        .map((r) => {
-          const slug = r.name.slice(0, -".json".length);
-          const sev = (s) => r.findings.filter((f) => f.sev === s).length;
-          const kind = r.mode === "self" ? `local, round ${r.round ?? 1}` : "PR";
-          const tier = r.triage ? ` · tier ${r.triage.tier}` : "";
-          return `<li><a href="/${slug}.html">${escape(r.pr.title)}</a><br><small>${escape(slug)} · ${escape(kind)}${escape(tier)} · ${r.findings.length} findings (${sev("blocking")} blocking, ${sev("should-fix")} should-fix, ${sev("nit")} nit) · ${new Date(r.mtime).toLocaleString()}</small></li>`;
-        })
-    : [];
-  return `<!doctype html><meta charset="utf-8"><title>Guided reviews</title><style>:root{color-scheme:light dark}body{font:14px/1.6 system-ui;max-width:760px;margin:16px auto;padding:0 12px}li{margin:10px 0}small{opacity:.6}nav.pages{display:flex;gap:12px;font-size:13px;opacity:.8}</style><h1>Guided reviews</h1>${links.length ? `<nav class="pages">Also running: ${pageLinks(links)}</nav>` : ""}<ul>${rows.join("") || "<li>No reviews yet.</li>"}</ul>`;
+// What the inbox needs of each stored review, newest first. A finding's key and the review's storage key are the
+// ones template.html saves the human's choices under, so the inbox can group a review by them.
+export function listReviews(reviews) {
+  if (!existsSync(reviews)) return [];
+  return readdirSync(reviews)
+    .filter((name) => name.endsWith(".json"))
+    .flatMap((name) => {
+      try {
+        const review = JSON.parse(readFileSync(join(reviews, name), "utf8"));
+        if (!review.pr || !Array.isArray(review.findings)) return [];
+        const pr = /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/pull\/(\d+)/.exec(review.pr.url ?? "");
+        const repo = pr ? pr[2] : basename(String(review.repo ?? "")) || "local";
+        return [{
+          slug: name.slice(0, -".json".length),
+          title: String(review.pr.title ?? ""),
+          repo,
+          ref: pr ? `${repo}#${pr[3]}` : `${repo} · ${review.pr.head ?? "local"}`,
+          mode: review.mode === "self" ? "self" : "pr",
+          round: Number(review.round) || 1,
+          sha: review.pr.sha ?? null,
+          store: `guided-review:${review.pr.url || `${review.repo}#${review.pr.head}`}`,
+          mtime: statSync(join(reviews, name)).mtimeMs,
+          findings: review.findings.map((f) => ({ key: `${f.where}\n${f.defect}`, sev: f.sev })),
+        }];
+      } catch {
+        return [];
+      }
+    })
+    .sort((a, b) => b.mtime - a.mtime);
 }
 
 // New-side lines of each file in a unified diff, the only lines a review comment can sit on.
@@ -168,15 +176,24 @@ export function reviewServer({ reviews = skillReviews, gh = runGh, pages = (host
         return send(err.status ?? 502, { error: err.message });
       }
     }
-    let body;
+    let body, type = "text/html; charset=utf-8";
     if (req.method === "GET") {
       try {
-        const file = /^\/([\w.-]+\.html)$/.exec(path)?.[1];
-        body = path === "/" ? index(reviews, await pages(req.headers.host).catch(() => [])) : file ? readFileSync(join(reviews, file)) : undefined;
+        const slug = /^\/([\w.-]+)\.html$/.exec(path)?.[1];
+        const top = async () => header("Guided review", { links: await pages(req.headers.host).catch(() => []) });
+        if (path === "/") body = inboxPage(listReviews(reviews), { header: await top() });
+        else if (path === "/reviews.json") {
+          body = JSON.stringify(listReviews(reviews));
+          type = "application/json";
+        }
+        else if (slug && existsSync(join(reviews, `${slug}.json`))) {
+          const review = JSON.parse(readFileSync(join(reviews, `${slug}.json`), "utf8"));
+          body = reviewPage({ slug, ...review }, { header: new URL(req.url, "http://x").searchParams.has("embed") ? "" : await top() });
+        }
       } catch {}
     }
     if (body === undefined) return void res.writeHead(404).end("not found");
-    res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(body);
+    res.writeHead(200, { "content-type": type, "cache-control": "no-store" }).end(body);
   });
 }
 

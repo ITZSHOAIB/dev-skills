@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { reviewPage } from "./render.mjs";
 
 const skillDir = dirname(fileURLToPath(import.meta.url));
 const [dataPath] = process.argv.slice(2);
@@ -33,10 +34,8 @@ const reviews = join(skillDir, "reviews");
 mkdirSync(reviews, { recursive: true });
 review.slug = slug;
 review.builtAt = new Date().toISOString();
-const json = JSON.stringify(review);
-const template = readFileSync(join(skillDir, "template.html"), "utf8");
-writeFileSync(join(reviews, `${slug}.json`), json);
-writeFileSync(join(reviews, `${slug}.html`), template.replace("__DATA__", () => json.replaceAll("<", "\\u003c")));
+writeFileSync(join(reviews, `${slug}.json`), JSON.stringify(review));
+writeFileSync(join(reviews, `${slug}.html`), reviewPage(review));
 
 const scratch = process.env.ORCA_CHAT_SCRATCH_DIR;
 if (scratch) copyFileSync(join(reviews, `${slug}.html`), join(scratch, `${slug}.html`));

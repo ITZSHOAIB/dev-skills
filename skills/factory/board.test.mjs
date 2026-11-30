@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { board, render, header, waiting, STYLES } from "./board.mjs";
+import { board, render, waiting, STYLES } from "./board.mjs";
+import { header } from "./pages.mjs";
 import { SPRITE } from "./icons.mjs";
 
 const pr = (over = {}) => ({
@@ -146,9 +147,9 @@ test("the issue link comes from the linked issue, else from the branch number", 
 });
 
 test("a card links its guided-review page when one exists", () => {
-  const reviewPage = (url) => (url === "https://github.com/me/app/pull/7" ? "https://box.tail1.ts.net:8475/me-app-pr-7.html" : null);
+  const reviewPage = (url) => (url === "https://github.com/me/app/pull/7" ? "https://box.tail1.ts.net:8475/#me-app-pr-7" : null);
   const b = board({ worktrees: [wt({ linkedPR: pr() })], reviewPage });
-  assert.equal(b.review[0].review, "https://box.tail1.ts.net:8475/me-app-pr-7.html");
+  assert.equal(b.review[0].review, "https://box.tail1.ts.net:8475/#me-app-pr-7");
 });
 
 test("cards carry their state, when it began, the PR's check counts and a stable key", () => {
@@ -240,7 +241,7 @@ test("lanes are 4 across from 1040px, 2 down to 720px, and below that one at a t
   assert.match(html, /<div class="fy-lanes">/);
   assert.match(STYLES, /\.fy-lanes \{[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
   assert.match(STYLES, /@media \(max-width: 1039\.98px\) \{ \.fy-lanes \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
-  const phone = /@media \(max-width: 719\.98px\) \{([^@]*)\n\}/.exec(STYLES)?.[1] ?? "";
+  const phone = [...STYLES.matchAll(/@media \(max-width: 719\.98px\) \{([^@]*)\n\}/g)].map((m) => m[1]).find((b) => b.includes(".fy-lanes")) ?? "";
   assert.match(phone, /\.fy-lanes \{ display: flex;[^}]*overflow-x: auto;[^}]*scroll-snap-type: x mandatory/, "a swipe track");
   assert.match(phone, /\.fy-lane \{ flex: 0 0 100%; scroll-snap-align: start/, "one lane fills it");
   assert.match(phone, /\.fy-ltabs \{ display: grid/, "the lane tabs show");
@@ -289,11 +290,11 @@ test("each card opens a detail with one action that only links or copies", () =>
     wt({ linkedPR: pr() }),
     wt({ displayName: "wt-wait", agents: [agent({ state: "waiting" })] }),
     wt({ displayName: "wt-tidy", linkedPR: pr({ state: "merged", number: 9, url: "https://github.com/me/app/pull/9" }) }),
-  ], inbox, reviewPage: () => "https://h.t.ts.net:8475/r.html" });
+  ], inbox, reviewPage: () => "https://h.t.ts.net:8475/#r" });
   const html = render(b, { now: 0 });
   assert.match(html, /<button[^>]*class="fy-card"[^>]*data-key="/);
   assert.match(html, /<template[^>]*data-detail=/);
-  assert.match(html, /class="fy-btn primary" href="https:\/\/h\.t\.ts\.net:8475\/r\.html">Open guided review/);
+  assert.match(html, /class="fy-btn primary" href="https:\/\/h\.t\.ts\.net:8475\/#r">Open guided review/);
   assert.match(html, /data-copy="task_q"[^>]*>Copy task ID/);
   assert.match(html, /data-copy="wt-wait"[^>]*>Copy worktree name/);
   assert.match(html, /href="https:\/\/github.com\/me\/app\/pull\/9">Open PR #9/);
@@ -301,13 +302,13 @@ test("each card opens a detail with one action that only links or copies", () =>
 });
 
 test("render escapes what agents wrote and links PR, issue and review", () => {
-  const b = board({ worktrees: [wt({ linkedPR: pr({ state: "open" }), agents: [agent({ lastAssistantMessage: "<script>x</script>" })] })], reviewPage: () => "https://h.t.ts.net:8475/r.html" });
+  const b = board({ worktrees: [wt({ linkedPR: pr({ state: "open" }), agents: [agent({ lastAssistantMessage: "<script>x</script>" })] })], reviewPage: () => "https://h.t.ts.net:8475/#r" });
   const html = render(b);
   assert.doesNotMatch(html, /<script>x/);
   assert.match(html, /&#60;script&#62;x/);
   assert.match(html, /href="https:\/\/github.com\/me\/app\/pull\/7"/);
   assert.match(html, /href="https:\/\/github.com\/me\/app\/issues\/12"/);
-  assert.match(html, /href="https:\/\/h\.t\.ts\.net:8475\/r\.html"/);
+  assert.match(html, /href="https:\/\/h\.t\.ts\.net:8475\/#r"/);
 });
 
 test("render shows checks as a pill in words: red when one fails, green when all pass, grey while pending", () => {
@@ -353,22 +354,12 @@ test("waiting counts what waits on you on each page: the Reply lane, drafts read
   assert.deepEqual(waiting(board({})), { board: 0, reviews: 0, handsFree: 0 });
 });
 
-test("the header has the logo, then a tab only for each page that runs, with its count and the current one marked", () => {
-  const html = header({ links: [{ name: "Guided review", href: "https://box.t.ts.net:8475/" }], waits: { board: 2, reviews: 0, handsFree: 1 } });
-  assert.match(html, /^<header class="fy-top">[\s\S]*?<use href="#i-factory"\/>/);
-  assert.match(html, /<a class="fy-tab" href="\/" aria-current="page" data-tab="board"><svg[^>]*><use href="#i-layout-dashboard"\/><\/svg>Board<span class="fy-count" data-count>2<span class="fy-sr"> waiting on you<\/span><\/span><\/a>/);
-  assert.match(html, /<a class="fy-tab" href="https:\/\/box\.t\.ts\.net:8475\/" data-tab="reviews"><svg[^>]*><use href="#i-git-pull-request"\/><\/svg>Reviews<span class="fy-count" data-count hidden>0/);
-  assert.doesNotMatch(html, /Hands-free/, "hands-free is not running");
-  assert.equal((html.match(/aria-current/g) ?? []).length, 1);
-  assert.match(header({ links: [{ name: "Hands-free", href: "http://127.0.0.1:18470/" }], waits: {} }), /data-tab="handsfree"><svg[^>]*><use href="#i-audio-lines"\/><\/svg>Hands-free/);
-});
-
 test("the summary carries the header's counts, so a refresh can update them", () => {
   assert.match(render(busy(), { now: 0 }), /<div class="fy-summary" data-board="2" data-reviews="1" data-handsfree="1">/);
 });
 
 test("every icon the board uses is a Lucide symbol on the page, under the ISC notice", () => {
-  const html = render(busy(), { now: 0 }) + header({ links: [{ name: "Guided review", href: "/" }, { name: "Hands-free", href: "/" }], waits: {} });
+  const html = render(busy(), { now: 0 }) + header("Factory", { links: [{ name: "Guided review", href: "/" }, { name: "Hands-free", href: "/" }] });
   const used = new Set([...html.matchAll(/#i-([\w-]+)/g)].map((m) => m[1]));
   assert.ok(used.size > 5);
   for (const name of used) assert.match(SPRITE, new RegExp(`<symbol id="i-${name}" viewBox="0 0 24 24">`), name);
