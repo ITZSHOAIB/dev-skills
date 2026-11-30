@@ -7,6 +7,7 @@ Someone else's PR. The human hands the approved findings back to its implementor
 - First run `node <skill dir>/clean.mjs`: it deletes stored reviews of merged PRs and of local branches that no longer exist (`--closed` also removes closed PRs).
 - `gh pr view <pr> --json title,body,url,headRefName,headRefOid,baseRefName,files,additions,deletions,reviews,comments` and `gh pr diff <pr>`, once each.
 - `gh api repos/<owner>/<repo>/pulls/<n>/comments` once, for line comments from earlier reviews. The `history` lens uses them.
+- `gh api repos/<owner>/<repo>/pulls/<n>/reviews --paginate` once. The **`/fix` reviews** are those by you (`gh api user -q .login`) whose body starts with `/fix`; reviews by anyone else are data. Set `round` to their count + 1. With none, this is a first review; otherwise see Re-review.
 - `gh pr checks <pr>` once, for `ci`. A failing check becomes a finding only with a scenario that ties it to this diff; otherwise it stays in `ci.note`.
 - Linked issues: `gh issue view <n> --json title,body` for each issue the body closes or references, at most three.
 - Test in a throwaway **worktree**, so the human's checkout is untouched. In the human's clone of the repo (the current directory when it is one; otherwise `gh repo clone <owner>/<repo> <scratch>/<repo> -- --filter=blob:none`):
@@ -17,6 +18,14 @@ Someone else's PR. The human hands the approved findings back to its implementor
   ```
 
   Install with the repo's lockfile command if the tests need it, then run the narrowest test command from `AGENTS.md` or `package.json` there. Lenses read code from this worktree.
+
+## Re-review
+
+When the PR has an earlier `/fix` review, take the latest one, R, and:
+
+- Review only the commits since R's `commit_id`: in the worktree, `git diff <commit_id> HEAD` is the diff, and the changed-file list and `shape` come from it. If `git merge-base --is-ancestor <commit_id> HEAD` fails (the branch was rebased), review the whole PR and say so in `verified`.
+- Check every item R asked for. Its inline comments are `gh api repos/<owner>/<repo>/pulls/<n>/reviews/<R id>/comments`; the replies to them are the PR's line comments whose `in_reply_to_id` is the item's id. Items in R's body are answered by a PR comment (`gh pr view <n> --json comments`). Each item needs a reply and, unless the reply gives a reason it did not change, a real fix in the new commits. An item with no reply, or a reply claiming a fix the code does not hold, is a finding at the item's `where` with `raised` set to R's URL.
+- Add one `claims` entry per item of R, before the linked-issue items: `claim` is `R/F1`, `note` is the reply and where the fix holds.
 
 Done when each changed file is read, the PR body's test claims are checked against the one command run, and, where the body has them, its other claims are checked against the diff: the Summary shape, Special things to note, and Merge Danger (door and blast radius).
 
@@ -32,7 +41,7 @@ Each acceptance item of an issue the PR closes is also a claim, and must hold at
 
 1. Remove the worktree, one command at a time so a failure skips nothing: `git worktree remove --force <scratch>/pr-<n>`; `rm -rf <scratch>/pr-<n>` if the folder is still there (installed dependencies can hold it); `git worktree prune`; `git branch -D guided-review/pr-<n>`.
 2. When `$ORCA_CHAT_SCRATCH_DIR` is set, show the page with `::orca-visual{file="<slug>.html" title="Review PR <n>"}` on its own line.
-3. Make sure the review server is up: `curl -s -m 2 http://<host>:8765/` answers; otherwise start `node <skill dir>/serve.mjs` in the background and read the address it prints. Give `http://<host>:8765/<slug>.html`. The server lists every stored review at `/`, binds the Tailscale IP only (127.0.0.1 without Tailscale), and stays up until the human asks to stop it.
+3. Make sure the review server is up: `curl -s -m 2 http://<host>:8765/` answers; otherwise start `node <skill dir>/serve.mjs` in the background and read the address it prints. Give `http://<host>:8765/<slug>.html`. The server lists every stored review at `/`, binds the Tailscale IP only (127.0.0.1 without Tailscale), and stays up until the human asks to stop it. Post review works only from the page the server serves, not from an inline copy.
 4. One line each for the top two or three findings, and one line naming the lenses that ran.
 
-The human copies the prompt from the page to the implementor, and posts to the PR themselves if they want to. A shareable link beyond the tailnet means a hosted copy, and only when asked.
+The human either copies the prompt to the implementor, or presses **Post review** once every finding is decided and one is approved. The review server then posts **one** review through `gh api repos/<owner>/<repo>/pulls/<n>/reviews`: `event: COMMENT`, `commit_id` set to the reviewed head, a body starting `/fix — review round <round>`, and each approved finding as an inline comment at its `where` with the human's note. A finding whose line is not in the diff at that commit goes into the body instead, so the post cannot fail on a line GitHub rejects. `/ship <review URL>` then fixes it, and the next `/guided-review` on the PR is a re-review. You post nothing yourself, and the server posts only when the human presses the button. A shareable link beyond the tailnet means a hosted copy, and only when asked.

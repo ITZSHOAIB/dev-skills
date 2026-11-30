@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Guided review
 
-The human reviews and decides. The agent finds candidates, verifies them, and drafts the hand-off. It never approves, requests changes, comments on, or posts to a PR: posting is the human's job.
+The human reviews and decides. The agent finds candidates, verifies them, and drafts the hand-off. It never approves, requests changes, or comments on a PR on its own. The one post is a `/fix` review, and it goes out only when the human presses **Post review** on the review page.
 
 `<skill dir>` is the folder holding this SKILL.md. Needs `node`, `git`, and `gh` for PRs; Tailscale and Orca are optional.
 
@@ -111,10 +111,11 @@ Write `data.json` in a scratch folder, then run `node <skill dir>/build.mjs <dat
 `build.mjs` rejects a review without `repo`, `commands`, and either a PR `url` or a self-mode `head`.
 
 - `shape` is the change as you read it in the diff, not a copy of the PR's Summary. Pick the smallest view from the `pr` skill's Summary list (pseudocode, call tree, component tree, file tree, or a `diff` sketch of one of these). The page renders it as plain unwrapped text, so use no Mermaid and keep lines under about 45 characters to fit a phone. In a `diff` sketch, put `+` or `-` in the first column: the page colours those lines.
+- `round` is 1 for a first review. In PR mode it is the count of earlier `/fix` reviews + 1 (PR-MODE.md Gather); the page and the posted review show it.
 - `reading` is the order a reviewer should read the changed files in, most important first, at most eight. Leave out lockfiles and generated files.
 - `claims` follows the rules in the mode file. A `contradicted` claim points at its finding and an `unclear` one at its question. A claim this run could not recheck (a full-suite count, a CI result) is `unverified`, not `matches`.
 
-The page gives the human Approve and Dismiss per finding, a comment box per finding and per question, and a live prompt built from the approved findings with the human's comments attached. The prompt asks the implementor, in one line, to check each item against the code before fixing it. The review itself runs no new tests: reproduction is the implementor's first step. Decisions are saved in the browser and survive a rebuild of the same review. The agent does not write that prompt.
+The page gives the human Approve and Dismiss per finding, a comment box per finding and per question, and a live prompt built from the approved findings with the human's comments attached. In PR mode it also has **Post review**, which the review server turns into one `/fix` review on the PR (see PR-MODE.md). The prompt asks the implementor, in one line, to check each item against the code before fixing it. The review itself runs no new tests: reproduction is the implementor's first step. Decisions are saved in the browser and survive a rebuild of the same review. The agent does not write that prompt.
 
 ## 6. Hand off
 
