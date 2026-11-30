@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Hands-free sessions, on demand. An agent runs these; nothing runs until `start`.
 //   node live.mjs start                      start the server, print the phone link
-//   node live.mjs ask "<question>" [--rec "<recommendation>"] [--from "<task>"]
+//   node live.mjs ask "<question>" [--title "<short title>"] [--option "<choice>"]...
+//                     [--rec "<recommendation, or a choice's number>"] [--from "<task>"]
 //                                            wait for the answer and print it, or
 //                                            print `NO_ANSWER_YET <id>` after ~4 minutes
 //   node live.mjs wait <id>                  keep waiting for that answer
@@ -119,7 +120,10 @@ if (cmd === "start") {
   need();
   const rec = flag("--rec");
   const from = flag("--from");
-  const { id } = await call(state, "POST", "/ask", { question: args.join(" "), rec, from });
+  const title = flag("--title");
+  const options = [];
+  for (let o; (o = flag("--option")) !== undefined;) options.push(o);
+  const { id } = await call(state, "POST", "/ask", { question: args.join(" "), title, options, rec, from });
   await wait(state, id);
 } else if (cmd === "wait") {
   need();
@@ -140,6 +144,6 @@ if (cmd === "start") {
   fs.rmSync(stateFile, { force: true });
   console.log(transcript);
 } else {
-  console.error("Usage: node live.mjs start | ask <question> [--rec <text>] [--from <task>] | wait <id> | say <text> | stop");
+  console.error("Usage: node live.mjs start | ask <question> [--title <text>] [--option <text>]... [--rec <text or number>] [--from <task>] | wait <id> | say <text> | stop");
   process.exit(1);
 }

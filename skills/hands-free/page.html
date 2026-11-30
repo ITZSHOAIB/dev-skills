@@ -126,7 +126,7 @@
   body:is([data-state="turn"], [data-state="listening"]) .orb-live .o-voice { opacity: 0; }
   .orb-live-xl { width: 236px; height: 236px; margin: -52px 0; }
   .orb-live-l { width: 200px; height: 200px; margin: -44px 0; }
-  .orb-live-m { width: 160px; height: 160px; margin: -16px auto -34px; }
+  .orb-live-m { width: 132px; height: 132px; margin: -26px auto -18px; }
 
   /* Welcome */
   .welcome, .waiting { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 3vh; }
@@ -159,91 +159,112 @@
     color: var(--ink); text-align: left; width: 100%; box-shadow: var(--shadow); animation: rise .4s var(--out) both; }
   .say-card small { display: block; color: var(--muted); font-size: .78rem; font-weight: 600; margin-bottom: 2px; }
 
-  /* Question */
-  .qcard { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); padding: 16px 18px; position: relative; }
-  .eyebrow { display: flex; align-items: center; gap: 8px; color: var(--wait); font-size: var(--t-xs); font-weight: 600; }
-  .app .eyebrow { margin: 0; }
-  .eyebrow span { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: var(--r-sm); background: var(--wait-bg); }
-  .eyebrow .ic { width: 12px; height: 12px; stroke-width: 1.75; }
-  .q { font-size: clamp(1.1rem, 4.4vw, 1.25rem); font-weight: 650; letter-spacing: -.015em; margin: 12px 0 0; text-wrap: pretty; }
-  .q { animation: rise .55s var(--out) both; line-height: 1.35; }
-  /* Markdown from the agent: the question keeps its large type, code and lists sit smaller. */
+  /* Question: the meta line, then the title, the body, and the choices. No card around it, so the words lead. */
+  .qa { position: relative; margin-top: 8px; }
+  .q-meta { margin: 0; color: var(--faint); font-size: var(--t-sm); font-weight: 500; overflow-wrap: anywhere; }
+  .q-title { font-size: clamp(1.25rem, 5vw, 1.5rem); font-weight: 650; letter-spacing: -.02em; line-height: 1.25; margin: 4px 0 0; text-wrap: balance; overflow-wrap: anywhere; }
+  .q-title:empty { display: none; }
+  .q { margin: 8px 0 0; font-size: 1rem; line-height: 1.6; color: var(--fg); text-wrap: pretty; overflow-wrap: anywhere; }
+  .q-title:empty + .q-wrap .q { margin-top: 10px; }
+  /* A short question with no title reads as the title. */
+  .q.lead { font-size: clamp(1.2rem, 4.8vw, 1.4rem); font-weight: 650; letter-spacing: -.02em; line-height: 1.3; text-wrap: balance; }
+  /* A long question folds, with Show more, so the choices stay in view: after about six lines on a phone, ten on a wide screen. */
+  .q-wrap.folded { max-height: 16.5rem; overflow: hidden; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+  @media (max-width: 819.98px) { .q-wrap.folded { max-height: 10rem; } }
+  .more { display: inline-flex; align-items: center; gap: 4px; margin: 4px 0 0; padding: 6px 0; border: 0; background: none; color: var(--accent); font-size: var(--t-sm); font-weight: 600; }
+  .more .ic { width: 14px; height: 14px; transition: transform .2s; transform: rotate(90deg); }
+  .more[aria-expanded="true"] .ic { transform: rotate(-90deg); }
+  /* Markdown from the agent. */
   .md > :first-child { margin-top: 0; }
   .md > :last-child { margin-bottom: 0; }
-  .md p, .md ul, .md ol, .md pre, .md blockquote { margin: 0 0 .6em; }
+  .md p, .md ul, .md ol, .md pre, .md blockquote { margin: 0 0 .7em; }
   .md ul, .md ol { padding-left: 1.2em; }
-  .md li + li { margin-top: .2em; }
+  .md li + li { margin-top: .25em; }
   .md h1, .md h2, .md h3, .md h4 { font-size: 1em; margin: 0 0 .4em; }
-  .md code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .82em; font-weight: 500;
-    background: var(--surface-2); border-radius: 6px; padding: .08em .35em; }
-  .md pre { background: var(--surface-2); border-radius: var(--r-m); padding: 12px 14px; overflow-x: auto; font-size: .85em; line-height: 1.5; }
-  .q.md pre { font-size: .65em; }
+  .md code { font-family: var(--mono); font-size: .85em; font-weight: 500; background: var(--sunk); border-radius: var(--r-sm); padding: .08em .35em; }
+  .md pre { background: var(--sunk); border-radius: var(--r); padding: 10px 12px; overflow-x: auto; font-size: .8rem; line-height: 1.55; font-weight: 400; letter-spacing: 0; }
   .md pre code { background: none; padding: 0; font-size: 1em; }
-  .md blockquote { border-left: 3px solid var(--line); padding-left: .7em; color: var(--muted); }
+  .md blockquote { border-left: 3px solid var(--bd-strong); padding-left: .7em; color: var(--mut); }
   .md a { color: var(--accent); }
-  .md strong { font-weight: 750; }
-  #recText code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .9em;
-    background: var(--surface); border-radius: 5px; padding: .05em .3em; }
-  .rec { margin-top: 16px; padding: 12px 14px; border-radius: var(--r-lg); background: var(--accent-soft); border: 1px solid var(--accent);
-    display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; animation: rise .55s .08s var(--out) both; }
-  @media (max-width: 819.98px) { .rec { grid-template-columns: 1fr; } .rec .btn { width: 100%; min-height: 48px; } }
+  .md strong { font-weight: 650; }
+  /* Choices: one tap answers. The recommended one carries the accent. */
+  .choices { margin-top: 20px; display: grid; gap: 8px; animation: rise .55s .08s var(--out) both; }
+  .choices:empty { display: none; }
+  .c-head { margin: 0 0 2px; color: var(--mut); font-size: var(--t-sm); }
+  .choice { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 2px 12px; align-items: start; width: 100%; min-height: 52px; padding: 12px 14px; text-align: left;
+    background: var(--surface); border: 1px solid var(--bd); border-radius: var(--r-lg); box-shadow: var(--shadow); color: var(--fg); font-size: 15px; line-height: 1.45;
+    transition: border-color .15s, background-color .15s, transform .2s var(--spring); }
+  .choice:hover { border-color: var(--bd-strong); }
+  .choice:active { transform: scale(.985); }
+  .choice:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .c-n { grid-row: 1 / 3; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--sunk); color: var(--mut); font-size: var(--t-sm); font-weight: 650; font-variant-numeric: tabular-nums; }
+  .c-n svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .c-t { padding-top: 3px; min-width: 0; overflow-wrap: anywhere; }
+  .c-tag { grid-column: 2; justify-self: start; color: var(--accent); font-size: var(--t-xs); font-weight: 600; }
+  .choice.rec { border-color: var(--accent-line); background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface)); }
+  .choice.rec .c-n { background: var(--accent); color: var(--accent-fg); }
+  .choice.picked { border-color: var(--accent); background: var(--accent-soft); }
   /* Until the voice starts, the question waits behind a soft placeholder. */
-  .pending .q, .pending .rec { opacity: 0; animation: none; }
-  .placeholder { display: none; gap: 10px; margin-top: 14px; }
-  .pending .placeholder { display: grid; position: absolute; left: 18px; right: 18px; top: 44px; }
-  .placeholder i { height: 22px; border-radius: 8px; background: var(--surface-2); animation: shimmer 1.2s ease-in-out infinite; }
+  .pending .q-title, .pending .q-wrap, .pending .more, .pending .choices { opacity: 0; animation: none; }
+  .placeholder { display: none; gap: 10px; }
+  .pending .placeholder { display: grid; position: absolute; left: 0; right: 0; top: 34px; }
+  .placeholder i { height: 22px; border-radius: 8px; background: var(--sunk); animation: shimmer 1.2s ease-in-out infinite; }
   .placeholder i:nth-child(2) { width: 70%; animation-delay: .15s; }
   #ask { position: relative; }
-  .rec-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; color: var(--accent);
-    font-size: var(--t-xs); font-weight: 600; }
-  .rec-head .ic { width: 16px; height: 16px; }
-  .rec p { margin: 0; font-weight: 600; }
-  .rec .btn { min-height: 44px; padding: 0 16px; }
-  .heard { margin: 16px 0 0; min-height: 4.5rem; padding: 14px 16px; border-radius: var(--r-lg); border: 1.5px dashed var(--bd-strong);
-    color: var(--muted); transition: border-color .25s, background-color .25s, color .25s; }
-  .heard:empty::before { content: "Your words will appear here as you speak."; }
-  body[data-state="listening"] .heard { border-style: solid; border-color: color-mix(in srgb, var(--live) 50%, transparent);
-    background: var(--live-soft); color: var(--ink); }
+  .q-title, .q-wrap { animation: rise .55s var(--out) both; }
+  /* What you said shows only while you talk, or when it needs you to see it. */
+  .heard { margin: 16px 0 0; padding: 12px 14px; border-radius: var(--r-lg); border: 1px solid var(--accent-line); background: var(--accent-soft); color: var(--fg); overflow-wrap: anywhere; }
+  .heard:empty { display: none; }
+  body[data-state="listening"] .heard:empty { display: block; }
   body[data-state="listening"] .heard:empty::before { content: "Listening…"; color: var(--accent); font-weight: 600; }
   body[data-state="listening"] .heard:not(:empty)::after { content: ""; display: inline-block; width: 2px; height: 1.1em;
     margin-left: 3px; vertical-align: -3px; background: var(--live); animation: blink 1s steps(1) infinite; }
-  body[data-state="sending"] .heard, body[data-state="sent"] .heard { color: var(--ink); }
-  .heard.miss { animation: shake .4s ease-in-out; color: var(--live); }
+  .heard.miss { animation: shake .4s ease-in-out; border-color: var(--bd); background: var(--surface); color: var(--mut); }
 
-  /* The conversation so far */
-  .history ol { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }
-  .history li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 2px 8px; font-size: 14px; }
+  /* The conversation so far: a panel on wide screens, one folded row under the question on a phone. */
+  .history details > summary { list-style: none; display: flex; align-items: center; gap: 8px; cursor: pointer; min-height: 32px; }
+  .history details > summary::-webkit-details-marker { display: none; }
+  .history summary h2 { margin: 0; }
+  .history summary .n { color: var(--faint); font-size: var(--t-xs); font-weight: 600; }
+  .history summary .ic { width: 14px; height: 14px; color: var(--faint); margin-left: auto; transition: transform .2s; }
+  .history details[open] summary .ic { transform: rotate(90deg); }
+  .history ol { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 14px; }
+  .history li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 2px 8px; font-size: 14px; line-height: 1.5; }
   .history .av { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--sunk); color: var(--mut); grid-row: 1 / 3; }
   .history .av svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
   .history li.answer .av { background: var(--accent-soft); color: var(--accent); }
-  .history li small { font-size: 12px; font-weight: 600; }
+  .history li small { font-size: 12px; font-weight: 600; color: var(--mut); }
   .history li small time { color: var(--faint); font-weight: 400; margin-left: 6px; }
-  .history li > div { grid-column: 2; min-width: 0; overflow-wrap: anywhere; }
+  .history li > div { grid-column: 2; min-width: 0; overflow-wrap: anywhere; color: var(--fg); }
+  .history li.ask > div, .history li.say > div { color: var(--mut); }
+  .history li > div.long { max-height: 6em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+  .history .md pre { font-size: 12px; }
+  @media (min-width: 820px) { .history details > summary { pointer-events: none; } .history summary .ic { display: none; } }
 
   /* Dock */
-  .dock { position: sticky; bottom: 0; z-index: 2; padding: 14px max(16px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left, 0px));
+  .dock { position: sticky; bottom: 0; z-index: 2; padding: 8px max(16px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left, 0px));
     background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-top: 1px solid var(--line); }
   .controls { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
-  .side-btn { justify-self: center; display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: 0;
-    padding: 4px; color: var(--muted); font-size: .78rem; font-weight: 600; border-radius: 14px; }
-  .side-ic { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--surface);
+  .side-btn { justify-self: center; display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0;
+    padding: 4px; color: var(--muted); font-size: .75rem; font-weight: 600; border-radius: 14px; }
+  .side-ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--surface);
     border: 1px solid var(--line); color: var(--ink); box-shadow: var(--shadow); transition: transform .25s var(--spring), background-color .2s; }
   .side-btn:active .side-ic { transform: scale(.9); }
   .side-btn[aria-expanded="true"] .side-ic { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
   .side-btn:disabled { opacity: .45; cursor: default; }
   .side-btn:hover:not(:disabled) .side-ic { background: var(--surface-2); }
 
-  .talk-wrap { position: relative; width: 92px; height: 92px; display: grid; place-items: center; }
+  .talk-wrap { position: relative; width: 80px; height: 80px; display: grid; place-items: center; }
   .talk-wrap::before, .talk-wrap::after { content: ""; position: absolute; inset: 4px; border-radius: 50%;
     border: 2px solid var(--live); opacity: 0; pointer-events: none; }
   body[data-state="listening"] .talk-wrap::before { animation: ripple 1.6s var(--out) infinite; }
   body[data-state="listening"] .talk-wrap::after { animation: ripple 1.6s .8s var(--out) infinite; }
   body[data-state="turn"] .talk-wrap::before { border-color: var(--accent); animation: halo 2.4s ease-in-out infinite; }
-  .talk { position: relative; width: 84px; height: 84px; border-radius: 50%; border: 0; display: grid; place-items: center;
+  .talk { position: relative; width: 68px; height: 68px; border-radius: 50%; border: 0; display: grid; place-items: center;
     background: var(--accent); color: var(--accent-ink); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
     box-shadow: 0 14px 30px -12px color-mix(in srgb, var(--accent) 85%, transparent), inset 0 1px 0 rgb(255 255 255 / .22);
     transition: transform .4s var(--spring), background-color .25s, color .25s, box-shadow .25s; }
-  .talk svg { position: absolute; width: 32px; height: 32px; transition: opacity .2s, transform .35s var(--spring); }
+  .talk svg { position: absolute; width: 28px; height: 28px; transition: opacity .2s, transform .35s var(--spring); }
   .talk .t-spin, .talk .t-ok { opacity: 0; transform: scale(.4); }
   .talk[aria-pressed="true"] { transform: scale(1.1); background: var(--live); color: var(--live-ink);
     box-shadow: 0 18px 36px -12px color-mix(in srgb, var(--live) 85%, transparent); }
@@ -255,7 +276,7 @@
   .talk:disabled { cursor: default; background: var(--surface-2); color: var(--muted); box-shadow: none; }
   .talk:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
   body[data-state="sending"] .talk { background: var(--accent); color: var(--accent-ink); }
-  .caption { margin: 10px 0 0; text-align: center; font-size: .88rem; font-weight: 600; color: var(--muted); min-height: 1.4em; }
+  .caption { margin: 2px 0 0; text-align: center; font-size: .88rem; font-weight: 600; color: var(--muted); min-height: 1.4em; }
   body[data-state="listening"] .caption { color: var(--live); }
   body[data-state="sent"] .caption { color: var(--ok); }
 
@@ -317,7 +338,7 @@
       <p class="lede">Your agent asks its questions out loud. Answer by voice, from anywhere in the room.</p>
       <ul class="tips">
         <li><span class="tip-ic"><svg><use href="#i-mic"/></svg></span><span><b>Tap to talk.</b> Tap again to send.</span></li>
-        <li><span class="tip-ic"><svg><use href="#i-sparkles"/></svg></span><span><b>Say “yes”</b> to take the recommendation.</span></li>
+        <li><span class="tip-ic"><svg><use href="#i-sparkles"/></svg></span><span><b>Say “yes”</b> to take the recommendation, or <b>“two”</b> to pick a choice.</span></li>
         <li><span class="tip-ic"><svg><use href="#i-rotate-ccw"/></svg></span><span><b>Say “repeat”</b> to hear the question again.</span></li>
       </ul>
       <button id="start" class="btn btn-primary btn-lg"><svg class="ic"><use href="#i-headphones"/></svg><span>Start session</span></button>
@@ -334,15 +355,13 @@
 
     <section id="ask" class="view" hidden>
       <div class="orb-live orb-live-m" aria-hidden="true"><canvas></canvas><svg class="o-voice"><use href="#i-audio-lines"/></svg><svg class="o-mic"><use href="#i-mic"/></svg></div>
-      <article class="qcard">
-        <h2 class="eyebrow"><span><svg class="ic" aria-hidden="true"><use href="#i-message-circle-question"/></svg><span id="qNum">Question</span></span></h2>
+      <article class="qa">
+        <p class="q-meta" id="qNum">Question</p>
         <div class="placeholder" aria-hidden="true"><i></i><i></i></div>
-        <div id="q" class="q md"></div>
-        <div id="rec" class="rec" hidden>
-          <div class="rec-head"><svg class="ic"><use href="#i-sparkles"/></svg>Recommended</div>
-          <p id="recText"></p>
-          <button id="take" class="btn btn-primary"><svg class="ic"><use href="#i-check"/></svg>Use this</button>
-        </div>
+        <h2 id="qTitle" class="q-title"></h2>
+        <div id="qWrap" class="q-wrap"><div id="q" class="q md"></div></div>
+        <button id="more" class="more" type="button" aria-expanded="false" aria-controls="qWrap" hidden><svg class="ic" aria-hidden="true"><use href="#i-chevron-right"/></svg><span>Show more</span></button>
+        <div id="choices" class="choices" role="group" aria-labelledby="cHead"></div>
       </article>
       <p id="heard" class="heard" aria-live="polite"></p>
     </section>
@@ -351,8 +370,10 @@
   </div>
 
   <aside id="history" class="history hf-side" aria-labelledby="historyHead" hidden>
-    <h2 id="historyHead">This conversation</h2>
-    <ol id="log"></ol>
+    <details id="histFold">
+      <summary><h2 id="historyHead">Earlier in this conversation</h2><span class="n" id="histN"></span><svg class="ic" aria-hidden="true"><use href="#i-chevron-right"/></svg></summary>
+      <ol id="log"></ol>
+    </details>
   </aside>
 
   <footer id="dock" class="dock" hidden>
@@ -603,7 +624,8 @@ const speakable = (md) => md
   .replace(/(?<!\w)[*_](\S(?:.*?\S)?)[*_](?!\w)/g, "$1")
   .split("\n").map((l) => l.replace(/^\s*(#+|>|[-*+]|\d+[.)])\s+/, "").trim()).filter(Boolean)
   .map((l) => (/[.!?:;,]$/.test(l) ? l : `${l}.`)).join(" ");
-const spokenQuestion = (c) => (c.rec ? `${speakable(c.question)} I recommend: ${speakable(c.rec)}` : speakable(c.question));
+// The server sends what to say (title, question, choices, recommendation), the same text it made the voice for.
+const spokenQuestion = (c) => c.spoken || (c.rec ? `${speakable(c.question)} I recommend: ${speakable(c.rec)}` : speakable(c.question));
 function speakQuestion() {
   if (!current) return;
   speak(spokenQuestion(current));
@@ -617,6 +639,18 @@ function showMd(el, md, inline) {
 
 const TAKE = /^(yes|yeah|yep|take it|take the recommendation|go with (that|it|the recommendation)|recommended|sounds good|agreed?|do that)[.! ]*$/i;
 const REPEAT = /^(repeat|say (that|it) again|again|pardon)[.?! ]*$/i;
+// "two", "option 2", "the second one", or a choice's own words pick that choice.
+const NUM = { one: 1, first: 1, two: 2, to: 2, too: 2, second: 2, three: 3, third: 3, four: 4, for: 4, fourth: 4, five: 5, fifth: 5,
+  six: 6, sixth: 6, seven: 7, seventh: 7, eight: 8, eighth: 8, nine: 9, ninth: 9 };
+const norm = (s) => s.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+function pickChoice(text) {
+  const opts = current?.options || [];
+  if (!opts.length) return -1;
+  const m = /^(?:(?:the|go with|pick|choose|take|option|number|choice)\s+)*(\w+)(?:\s+(?:one|option|choice))?$/.exec(norm(text));
+  const n = m && (NUM[m[1]] || (/^\d$/.test(m[1]) ? +m[1] : 0));
+  if (n >= 1 && n <= opts.length) return n - 1;
+  return opts.findIndex((o) => norm(o) === norm(text));
+}
 
 // Tap to talk: the first tap turns the mic on, the second sends.
 function startTalk() {
@@ -676,7 +710,8 @@ function finishTalk() {
   const text = heard;
   if (!text) return miss("Didn't catch that. Tap the button and speak.");
   if (REPEAT.test(text)) { $("heard").textContent = ""; return speakQuestion(); }
-  sendAnswer(TAKE.test(text) && current.rec ? current.rec : text);
+  const i = pickChoice(text);
+  sendAnswer(i >= 0 ? current.options[i] : TAKE.test(text) && current.rec ? current.rec : text);
 }
 
 async function sendAnswer(text) {
@@ -704,10 +739,16 @@ function showView(name) {
   for (const v of ["welcome", "waiting", "ask"]) $(v).hidden = v !== name;
 }
 
+// On a phone the conversation folds into one row; from 820px it is an open panel.
+const wideView = matchMedia("(min-width: 820px)");
+$("histFold").open = wideView.matches;
+wideView.addEventListener("change", () => { $("histFold").open = wideView.matches; });
+
 function renderHistory(log) {
   const items = log.slice();
   if (current) { const i = items.map((x) => x.kind).lastIndexOf("ask"); if (i >= 0) items.splice(i, 1); }
   $("history").hidden = !items.length;
+  $("histN").textContent = items.length ? String(items.length) : "";
   $("log").replaceChildren(...items.reverse().map((item) => {
     const li = document.createElement("li");
     li.className = item.kind;
@@ -727,7 +768,52 @@ function renderHistory(log) {
     li.append(av, who, text);
     return li;
   }));
+  // Long entries fold to four lines, so the panel stays a glance.
+  requestAnimationFrame(() => document.querySelectorAll("#log li > div").forEach((d) => d.classList.toggle("long", d.scrollHeight > 100)));
 }
+
+// The question: a title when there is one, the body (a short untitled one reads as the title), then the choices.
+function showQuestion(c, num) {
+  const q = c.question || "";
+  $("qNum").textContent = `Question ${num}${c.from ? ` · ${c.from}` : ""}`;
+  $("qTitle").textContent = c.title || "";
+  showMd($("q"), q);
+  $("q").classList.toggle("lead", !c.title && q.length <= 160 && !/\n\s*\n|```|^\s*([-*+]|\d+[.)])\s/m.test(q));
+  const opts = c.options || [];
+  const rows = opts.map((o, i) => ({ text: o, label: String(i + 1), rec: i === c.recIndex }));
+  if (c.rec && !(c.recIndex >= 0)) rows.unshift({ text: c.rec, label: "", rec: true });
+  const head = document.createElement("p");
+  head.className = "c-head";
+  head.id = "cHead";
+  head.textContent = opts.length ? "Tap a choice, or answer in your own words." : "Tap to take it, or answer in your own words.";
+  $("choices").replaceChildren(...(rows.length ? [head] : []), ...rows.map((r) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "choice" + (r.rec ? " rec" : "");
+    btn.innerHTML = `<span class="c-n" aria-hidden="true">${r.label || '<svg><use href="#i-sparkles"/></svg>'}</span><span class="c-t md"></span>`;
+    showMd(btn.querySelector(".c-t"), r.text, true);
+    if (r.rec) btn.insertAdjacentHTML("beforeend", '<span class="c-tag">Recommended</span>');
+    btn.onclick = () => { if (state() === "sending") return; btn.classList.add("picked"); sendAnswer(r.text); };
+    return btn;
+  }));
+  $("qWrap").classList.remove("folded");
+  $("more").hidden = true;
+  $("more").setAttribute("aria-expanded", "false");
+  $("more").querySelector("span").textContent = "Show more";
+  requestAnimationFrame(() => {
+    const w = $("qWrap");
+    w.classList.add("folded");
+    const long = w.scrollHeight > w.clientHeight + 24; // fold only when it hides more than a line
+    w.classList.toggle("folded", long);
+    $("more").hidden = !long;
+  });
+}
+$("more").onclick = () => {
+  const open = $("more").getAttribute("aria-expanded") !== "true";
+  $("more").setAttribute("aria-expanded", String(open));
+  $("more").querySelector("span").textContent = open ? "Show less" : "Show more";
+  $("qWrap").classList.toggle("folded", !open);
+};
 
 function render(data) {
   clearTimeout(renderTimer);
@@ -738,14 +824,11 @@ function render(data) {
   current = c;
   if (c && changed) {
     clearTimeout(settleTimer);
-    $("qNum").textContent = `Question ${log.filter((i) => i.kind === "ask").length}${c.from ? ` · ${c.from}` : ""}`;
-    showMd($("q"), c.question);
+    showQuestion(c, log.filter((i) => i.kind === "ask").length);
     $("ask").classList.add("pending");
     clearAlerts();
     chime();
     buzz([20, 50, 20]);
-    $("rec").hidden = !c.rec;
-    showMd($("recText"), c.rec || "", true);
     $("heard").textContent = "";
     $("heard").classList.remove("miss");
     $("answer").value = "";
@@ -853,7 +936,6 @@ talk.addEventListener("click", () => (held ? stopTalk() : startTalk()));
 talk.addEventListener("contextmenu", (e) => e.preventDefault());
 
 $("repeat").onclick = speakQuestion;
-$("take").onclick = () => current && current.rec && sendAnswer(current.rec);
 
 // Typing: a composer slides up above the controls.
 const answer = $("answer");

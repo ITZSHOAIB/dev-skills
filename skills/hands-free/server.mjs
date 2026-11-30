@@ -45,7 +45,7 @@ function alert(body) {
   }
 }
 
-let current = null; // { id, question, rec, from, since }: the question on the phone now
+let current = null; // { id, title, question, options, rec, recIndex, spoken, from, since }: the question on the phone now
 const queue = []; // questions from other agents, asked in turn once current is answered
 const log = []; // { kind: "ask" | "answer" | "say", text, at }
 const answers = new Map(); // id -> answer text
@@ -138,15 +138,31 @@ const speakable = (md) => md
   .split("\n").map((l) => l.replace(/^\s*(#+|>|[-*+]|\d+[.)])\s+/, "").trim()).filter(Boolean)
   .map((l) => (/[.!?:;,]$/.test(l) ? l : `${l}.`)).join(" ");
 
+// A question may come with a title and choices. The recommendation can name a choice by its number or its text.
+function shape({ title, question, options, rec, from }) {
+  const opts = (Array.isArray(options) ? options : []).map((o) => String(o).trim()).filter(Boolean).slice(0, 9);
+  rec = String(rec || "").trim();
+  let recIndex = /^\d+$/.test(rec) && +rec >= 1 && +rec <= opts.length ? +rec - 1 : opts.findIndex((o) => o.toLowerCase() === rec.toLowerCase());
+  if (recIndex >= 0) rec = opts[recIndex];
+  const said = [title && speakable(title), speakable(question || "")].filter(Boolean);
+  opts.forEach((o, i) => said.push(`Option ${i + 1}: ${speakable(o)}`));
+  if (rec) said.push(recIndex >= 0 ? `I recommend option ${recIndex + 1}.` : `I recommend: ${speakable(rec)}`);
+  return { id: Date.now().toString(36) + crypto.randomBytes(2).toString("hex"), title: String(title || "").trim(), question: question || "",
+    options: opts, rec, recIndex, spoken: said.join(" "), from: from || "", since: Date.now() };
+}
+// How a question reads in the transcript and the page's history.
+const logText = (q) => (q.from ? `[${q.from}] ` : "") + (q.title ? `**${q.title}** ` : "") + q.question
+  + (q.options.length ? "\n\n" + q.options.map((o, i) => `${i + 1}. ${o}`).join("\n") : "") + (q.rec ? `\n\n(recommended: ${q.rec})` : "");
+
 function activate(q) {
   current = q;
-  const spoken = q.rec ? `${speakable(q.question)} I recommend: ${speakable(q.rec)}` : speakable(q.question);
+  const spoken = q.spoken;
   prefetch(spoken);
   const show = () => {
     if (current !== q || q.shown) return;
     q.shown = true;
-    push("ask", (q.from ? `[${q.from}] ` : "") + (q.rec ? `${q.question} (recommended: ${q.rec})` : q.question));
-    alert(speakable(q.question));
+    push("ask", logText(q));
+    alert(speakable(q.title || q.question));
     broadcast();
   };
   // Without a voice the first clip fails at once; a stuck one gives up after 20 seconds.
@@ -236,8 +252,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === "POST" && url.pathname === "/ask" && agentOk) {
-    const { question, rec, from } = await body(req);
-    const q = { id: Date.now().toString(36) + crypto.randomBytes(2).toString("hex"), question, rec: rec || "", from: from || "", since: Date.now() };
+    const q = shape(await body(req));
     if (current) queue.push(q); // two agents grilling at once: wait your turn, never replace
     else activate(q);
     return send(res, 200, { id: q.id });
@@ -245,7 +260,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && url.pathname === "/voice" && agentOk) return send(res, 200, { ready: voiceReady });
   // For the factory dashboard: is a question waiting on the human, and how many behind it.
   if (req.method === "GET" && url.pathname === "/pending" && agentOk) {
-    return send(res, 200, { current: current && { question: current.question, from: current.from, since: current.since }, queued: queue.length });
+    return send(res, 200, { current: current && { question: current.title || current.question, from: current.from, since: current.since }, queued: queue.length });
   }
   if (req.method === "GET" && url.pathname === "/wait" && agentOk) {
     const id = url.searchParams.get("id");

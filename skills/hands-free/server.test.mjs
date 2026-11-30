@@ -27,7 +27,7 @@ async function start() {
     try { await call("GET", "/voice"); break; } catch { await new Promise((r) => setTimeout(r, 100)); }
   }
   const page = () => fetch(`http://127.0.0.1:${port}/?t=page`).then((r) => r.text());
-  return { call, page, stop: () => { child.kill(); fs.rmSync(home, { recursive: true, force: true }); } };
+  return { port, call, page, stop: () => { child.kill(); fs.rmSync(home, { recursive: true, force: true }); } };
 }
 
 test("GET /pending reports the waiting question, when it was asked, and how many queue behind it", async (t) => {
@@ -75,4 +75,34 @@ test("the page's script parses", async () => {
   const { Script } = await import("node:vm");
   const html = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "page.html"), "utf8");
   for (const [, js] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) assert.doesNotThrow(() => new Script(js));
+});
+
+// Grilling asks with a title and choices; the recommendation can name a choice by its number.
+test("an ask can carry a title and choices, and the page gets them with what to say", async (t) => {
+  const s = await start();
+  t.after(s.stop);
+  await s.call("POST", "/ask", { title: "Where do decisions live?", question: "Pick one.", options: ["Browser", " Server ", ""], rec: "2", from: "ship #22" });
+  const res = await fetch(`http://127.0.0.1:${s.port}/events?t=page`);
+  const reader = res.body.getReader();
+  let current = null;
+  for (let text = ""; !current;) {
+    text += new TextDecoder().decode((await reader.read()).value);
+    current = [...text.matchAll(/^data: (.*)$/gm)].map((m) => JSON.parse(m[1]).current).find(Boolean) ?? null;
+  }
+  reader.cancel();
+  assert.deepEqual({ title: current.title, options: current.options, rec: current.rec, recIndex: current.recIndex },
+    { title: "Where do decisions live?", options: ["Browser", "Server"], rec: "Server", recIndex: 1 });
+  assert.equal(current.spoken, "Where do decisions live? Pick one. Option 1: Browser. Option 2: Server. I recommend option 2.");
+  assert.equal((await (await s.call("GET", "/pending")).json()).current.question, "Where do decisions live?");
+});
+
+test("on the page, a number, an ordinal or a choice's own words pick that choice", async () => {
+  const { runInNewContext } = await import("node:vm");
+  const html = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "page.html"), "utf8");
+  const src = /const NUM = [\s\S]*?\nfunction pickChoice[\s\S]*?\n\}/.exec(html)[0];
+  const ctx = { current: { options: ["Keep them in the browser", "Save on the server", "Both"] } };
+  runInNewContext(`${src}; this.pick = pickChoice;`, ctx);
+  for (const [said, want] of [["two", 1], ["Option 3.", 2], ["the first one", 0], ["number 2", 1], ["save on the server", 1], ["yes", -1], ["four", -1], ["I'd say two of them", -1]]) {
+    assert.equal(ctx.pick(said), want, said);
+  }
 });

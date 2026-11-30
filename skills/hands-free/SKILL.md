@@ -22,10 +22,11 @@ When the human asks to go back to chat, on the phone or in chat, run `live stop`
 
 ## 2. Ask on the phone
 
-Ask every question you would have put in chat with `live ask "<question>" --rec "<your recommendation>" --from "<task, e.g. ship #42>"`, and use the answer it prints.
+Ask every question you would have put in chat with `live ask "<question>" --rec "<your recommendation>" --from "<task, e.g. ship #42>"`, adding `--title` and one `--option` per choice when the question has choices, and use the answer it prints.
 
 - **One question per ask.** When a skill asks in rounds, such as grilling's numbered frontier, ask that round's questions one after another, in order.
-- **Write to be heard:** one or two plain sentences. Light markdown (bold, `inline code`, a short list) shows on screen and is read without its symbols. A fenced block shows on screen and is not read. No tables.
+- **Give a title and the choices when there are some.** `--title "<a few words>"` heads the question, and the question text explains it. Pass each choice as its own `--option "<choice>"`, not as a list in the question, so the phone shows them as buttons and the human can tap one or say its number. `--rec 2` recommends the second choice. The answer printed is the choice's text, or the human's own words.
+- **Write to be heard:** one or two plain sentences, or a title and a short paragraph or two when the decision needs it. Light markdown (bold, `inline code`, a short list) shows on screen and is read without its symbols. A fenced block shows on screen and is not read. No tables.
 - **`--from` names the task.** Another session may be asking too; its questions wait their turn.
 - **On `NO_ANSWER_YET <id>`,** run `live wait <id>` and keep waiting. The human answers every question.
 - **Approvals go to the phone too.** For text the human must approve before you post it, such as ship's decisions comment, say what it is in one sentence, put the full text in a fenced block, and recommend posting it or what to change.
