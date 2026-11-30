@@ -1,0 +1,31 @@
+---
+name: factory
+description: Start a read-only dashboard of what is running where in Orca and what needs you, served on your tailnet so it opens on your phone. Invoke with /factory to start it (or get the link to the running one), /factory stop to stop it.
+disable-model-invocation: true
+---
+
+# Factory
+
+One page answers "what's going on where, and what needs me?" across every Orca worktree. It reads Orca afresh on each request and refreshes itself every 10 seconds. It changes nothing: the server answers only GET.
+
+`<skill dir>` is the folder holding this SKILL.md. Needs `node` and the `orca` CLI. Tailscale (MagicDNS and HTTPS certificates on) puts it on the tailnet; without it the page is only on this machine.
+
+## Start
+
+Run `node <skill dir>/factory.mjs start`. It reuses a running server, so running it again is safe. Give the human the URL it prints, and any line before it that explains why the page is only on this machine.
+
+## Stop
+
+On `/factory stop`, run `node <skill dir>/factory.mjs stop` and say it stopped.
+
+## What the page shows
+
+Each card names the repo and worktree, and links its PR, its issue, and its guided-review page when one is up.
+
+| Section | Shows |
+|---|---|
+| **Needs me** | An agent waiting on input, an unanswered worker question in the orchestration inbox, a hands-free question waiting, a draft PR with all checks passed |
+| **Running** | Each working agent: its task, its last message, and its PR with checks |
+| **Tidy** | Worktrees whose PR is merged or closed |
+
+It is served at `https://<this machine>.<tailnet>.ts.net:8477/` (local port 18477). If another `tailscale serve` already holds 8477, start leaves it alone and serves on this machine only.

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Factory"
+  short_description: "A read-only page of what is running where in Orca"
+policy:
+  allow_implicit_invocation: false
