@@ -31,6 +31,7 @@ for (const file of review.reading ?? []) file.href = fileLink(file.path);
 
 const reviews = join(skillDir, "reviews");
 mkdirSync(reviews, { recursive: true });
+review.slug = slug;
 review.builtAt = new Date().toISOString();
 const json = JSON.stringify(review);
 const template = readFileSync(join(skillDir, "template.html"), "utf8");

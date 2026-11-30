@@ -34,7 +34,7 @@ pre.shape span{display:block}pre.shape .add{background:var(--add);color:var(--ok
 .lbl{font-weight:600}
 summary{cursor:pointer;color:var(--mut);font-size:13px;margin-top:6px;min-height:28px}
 .bar{position:sticky;bottom:0;display:flex;gap:10px;align-items:center;padding:10px 0;margin-top:16px;background:var(--bg);border-top:1px solid var(--bd)}
-.bar #copy{margin-left:auto;white-space:nowrap}#saved{transition:opacity .4s;opacity:0}#saved.on{opacity:1}
+.bar #copy{margin-left:auto;white-space:nowrap}.bar #post{white-space:nowrap}#posted{margin:8px 0 0;overflow-wrap:anywhere}#saved{transition:opacity .4s;opacity:0}#saved.on{opacity:1}
 @media (prefers-reduced-motion:reduce){#saved{transition:none}}
 @media (max-width:600px){.acts{width:100%;margin-left:0}.acts button{flex:1}.claim,.lens{flex-wrap:wrap}}
 </style></head><body><main>
@@ -51,7 +51,8 @@ summary{cursor:pointer;color:var(--mut);font-size:13px;margin-top:6px;min-height
 <h2><label for="overall">Anything else for the implementor?</label></h2><textarea id="overall" placeholder="Optional"></textarea>
 <h2>Prompt <span class="mut" id="pstate"></span></h2>
 <pre id="prompt"></pre>
-<div class="bar"><span class="mut" id="count" aria-live="polite"></span><span class="mut" id="saved" aria-hidden="true">saved</span><button id="copy">Copy prompt</button></div>
+<div class="bar"><span class="mut" id="count" aria-live="polite"></span><span class="mut" id="saved" aria-hidden="true">saved</span><button id="copy">Copy prompt</button><button id="post" hidden>Post review</button></div>
+<p class="mut" id="posted" aria-live="polite" hidden></p>
 </main>
 <script type="application/json" id="data">__DATA__</script>
 <script>
@@ -69,7 +70,7 @@ const labelled=(k,v)=>{const p=el("p");p.append(el("span","lbl",k+": "),v);retur
 const fkey=f=>f.where+"\n"+f.defect;
 S.f=S.f||{};S.q=S.q||{};S.overall=S.overall||"";
 $("title").textContent=D.pr.title;
-$("meta").textContent=`${D.pr.head} → ${D.pr.base}${D.pr.size?" · "+D.pr.size:""}${self&&D.round?" · round "+D.round:""}${D.builtAt?" · built "+new Date(D.builtAt).toLocaleString():""}`;
+$("meta").textContent=`${D.pr.head} → ${D.pr.base}${D.pr.size?" · "+D.pr.size:""}${D.round&&(self||D.round>1)?" · round "+D.round:""}${D.builtAt?" · built "+new Date(D.builtAt).toLocaleString():""}`;
 if(/^https:\/\//.test(D.pr.url||"")){$("meta").append(" · ",link(D.pr.url,"open PR"))}
 ["blocking","should-fix","nit"].forEach(s=>{const n=F.filter(f=>f.sev===s).length;if(n)$("strip").append(el("span","pill "+s,`${n} ${s}`))});
 if(!F.length)$("strip").append(el("span","pill","no findings"));
@@ -121,6 +122,8 @@ function build(){
   $("pstate").textContent=und?`(${und} undecided are left out)`:"";
   const qa=Q.filter(q=>(S.q[q.text]||"").trim()),note=S.overall.trim(),P=[];
   $("copy").disabled=false;
+  // Post review needs every finding decided and one approved; it posts a /fix review the implementor's ship run picks up.
+  $("post").disabled=!!und||!ok.length||!served||(S.posted&&S.posted.sha===D.pr.sha);
   if(!ok.length&&!qa.length&&!note){
     if(und){P.push(`${und} finding${und>1?"s are":" is"} still undecided. Approve or dismiss each one first.`);$("copy").disabled=true}
     else P.push(self?`Round ${D.round||1} of guided-review on ${D.pr.head}: every finding dismissed. Report the final state.`:`Review of ${D.pr.title} (branch ${D.pr.head}): no changes requested.`);
@@ -145,5 +148,22 @@ function build(){
 $("copy").onclick=async()=>{const t=$("prompt").textContent;
   try{await navigator.clipboard.writeText(t)}catch{const r=document.createRange();r.selectNodeContents($("prompt"));const s=getSelection();s.removeAllRanges();s.addRange(r);document.execCommand("copy")}
   $("copy").textContent="Copied";setTimeout(()=>$("copy").textContent="Copy prompt",1500)};
+// Only PR mode posts, and only from the review server: an inline copy has no server to ask.
+const served=/^https?:$/.test(location.protocol);
+$("post").hidden=self||!D.pr.url;if(!served)$("post").title="Open this page from the review server to post";
+const posted=(text,url)=>{const p=$("posted");p.hidden=false;p.replaceChildren(text);if(url)p.append(" ",link(url,url))};
+if(S.posted&&S.posted.sha===D.pr.sha)posted("Posted to the PR:",S.posted.url);
+$("post").onclick=async()=>{
+  const ok=F.filter(f=>S.f[fkey(f)].d==="approve");
+  $("post").disabled=true;$("post").textContent="Posting…";
+  try{
+    const r=await fetch("/"+encodeURIComponent(D.slug)+"/review",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({sha:D.pr.sha,
+      findings:ok.map(f=>({id:f.id,note:S.f[fkey(f)].c.trim()})),answers:Q.map(q=>({id:q.id,answer:S.q[q.text]||""})),overall:S.overall})});
+    const j=await r.json().catch(()=>({error:`HTTP ${r.status}`}));
+    if(!r.ok)throw new Error(j.error||`HTTP ${r.status}`);
+    S.posted={sha:D.pr.sha,url:j.url};save();posted("Posted to the PR:",j.url);
+  }catch(e){posted("Not posted: "+e.message)}
+  $("post").textContent="Post review";build();
+};
 build();
 </script></body></html>
