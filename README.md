@@ -462,13 +462,16 @@ Factory shows every Orca worktree on one page, on your desk or your phone. It re
 /factory stop     stop it
 ```
 
-| Section | Shows |
-|---|---|
-| **Needs me** | An agent waiting on input, an unanswered worker question, a hands-free question waiting, a draft PR with all checks passed |
-| **Running** | Each working agent with its task, last message, and PR checks |
-| **Tidy** | Worktrees whose PR is merged or closed |
+The page is a kanban board with four columns, one per stage of the work:
 
-Each card names the repo and worktree and links its PR, its issue, and its guided-review page when one is up. The link is `https://<machine>.<tailnet>.ts.net:8477/`, next to hands-free's 8470; without Tailscale the page is on `http://127.0.0.1:18477/` only.
+| Column | Shows |
+|---|---|
+| **Waiting on you** | An agent waiting on input, an unanswered worker question, a hands-free question waiting. The question is the headline, and the item that has waited longest comes first. |
+| **Ready for review** | A draft PR with all checks passed |
+| **Working** | Each working agent with its task, last message, and PR checks. Failing checks come first. |
+| **Done, tidy up** | Worktrees whose PR is merged or closed |
+
+The top line says how many are waiting on you and the longest wait, for example "2 waiting on you · longest 1 h". Repo chips filter the board. On a phone the columns become tabs with big counts; swipe or tap to change column. Tap a card for its detail and its one action: open the guided review or PR, or copy a task ID or worktree name. Each card names the repo and worktree and links its PR, its issue, and its guided-review page when one is up. The link is `https://<machine>.<tailnet>.ts.net:8477/`, next to hands-free's 8470; without Tailscale the page is on `http://127.0.0.1:18477/` only.
 
 **Needs:** `node` and the `orca` CLI. [Tailscale](https://tailscale.com) with MagicDNS and HTTPS certificates on, for the phone link.
 

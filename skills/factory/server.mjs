@@ -20,7 +20,11 @@ const orca = async (...args) => JSON.parse((await run("orca", [...args, "--json"
 // What the page reads. Tests pass their own; a missing source reads as empty.
 export const liveSources = {
   worktrees: async () => (await orca("worktree", "ps", "--limit", "500")).worktrees,
-  inbox: async () => (await orca("orchestration", "inbox", "--limit", "200")).messages,
+  // The short listing says which questions are handled; only the full one says when each was sent.
+  inbox: async () => {
+    const [short, full] = await Promise.all([orca("orchestration", "inbox", "--limit", "200"), orca("orchestration", "inbox", "--limit", "200", "--full").catch(() => null)]);
+    return withTimes(short.messages, full?.messages);
+  },
   // Hands-free answers GET /pending with its agent key; no state file means it isn't running.
   handsFree: async () => {
     const home = process.env.HANDS_FREE_HOME || path.join(os.homedir(), ".hands-free");
@@ -44,16 +48,22 @@ export const liveSources = {
   },
 };
 
+// Adds each message's sent time from the full listing, matched by id.
+export function withTimes(messages, full) {
+  const at = new Map((full ?? []).map((m) => [m.id, m.created_at]));
+  return messages.map((m) => (at.get(m.id) ? { ...m, createdAt: at.get(m.id) } : m));
+}
+
 const LABELS = { worktrees: "Orca's worktrees", inbox: "the orchestration inbox", handsFree: "hands-free", reviewPage: "guided-review" };
 
-async function sections(sources) {
+async function sections(sources, repo) {
   const names = Object.keys(LABELS);
   const got = await Promise.allSettled(names.map((n) => (sources[n] ? sources[n]() : null)));
   const data = Object.fromEntries(names.map((n, i) => [n, got[i].status === "fulfilled" ? got[i].value : null]));
   const warnings = names.filter((n, i) => got[i].status === "rejected")
     .map((n) => `<p class="fy-warn">Couldn't read ${LABELS[n]}, so it is missing below.</p>`);
   const b = board({ worktrees: data.worktrees ?? [], inbox: data.inbox ?? [], handsFree: data.handsFree, reviewPage: data.reviewPage ?? (() => null) });
-  return warnings.join("\n") + render(b);
+  return warnings.join("\n") + render(b, { repo });
 }
 
 const page = (body) => `<!doctype html>
@@ -63,43 +73,106 @@ const page = (body) => `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>Factory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
 <style>
-html, body { margin: 0; }
-body { background: #f2f4f3; }
-@media (prefers-color-scheme: dark) { body { background: #111415; } }
-.fy-page { min-height: 100vh; }
-.fy-wrap { max-width: 1040px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-bottom: 40px; }
 ${STYLES}
+html, body { margin: 0; background: var(--fy-bg); }
+.fy-page { min-height: 100vh; }
+.fy-wrap { max-width: 1280px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-bottom: 40px; }
 </style>
 </head>
 <body>
 <div class="fy fy-page">
 <div class="fy-wrap">
-<header class="fy-top">
+<header class="fy-top fy-brand">
 <h1>Factory</h1>
-<p><span>Updated <time id="fy-updated"></time></span><a href="${PROJECT}">Project board</a></p>
+<p><span>Updated <time id="fy-updated"></time> · every ${REFRESH_MS / 1000} s</span><a href="${PROJECT}">Project board</a></p>
 </header>
 <main id="fy-board">
 ${body}
 </main>
 </div>
+<dialog class="fy-sheet" id="fy-sheet" aria-labelledby="fy-dtitle"><div class="fy-panel"><div class="fy-grab" aria-hidden="true"></div><div id="fy-dbody"></div></div></dialog>
 </div>
 <script>
-// Swap in fresh sections every ${REFRESH_MS / 1000} seconds, keeping keyboard focus on the same link.
 const main = document.getElementById("fy-board");
-const stamp = () => { document.getElementById("fy-updated").textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }); };
+const sheet = document.getElementById("fy-sheet");
+const wide = matchMedia("(min-width: 900px)");
+const motion = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth");
+const stamp = () => { document.getElementById("fy-updated").textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }); };
+let active = null, opener = null;
+
+// Phone: one column at a time. A tap on a tab scrolls to its column; a swipe moves the tab along.
+const track = () => main.querySelector(".fy-track");
+const lanes = () => [...main.querySelectorAll(".fy-tab")].map((t) => t.dataset.lane);
+const mark = () => main.querySelectorAll(".fy-tab").forEach((t) => t.setAttribute("aria-pressed", String(t.dataset.lane === active)));
+function showCol(behavior) {
+  const t = track();
+  if (t && !wide.matches) t.scrollTo({ left: lanes().indexOf(active) * (t.clientWidth + 16), behavior });
+}
+function wire() {
+  // Keep the tab the person picked; otherwise start on the lane the server marked most urgent.
+  if (!lanes().includes(active)) active = main.querySelector('.fy-tab[aria-pressed="true"]')?.dataset.lane ?? null;
+  mark();
+  showCol("instant");
+  track()?.addEventListener("scroll", (e) => {
+    if (wide.matches) return;
+    const lane = lanes()[Math.round(e.target.scrollLeft / (e.target.clientWidth + 16))];
+    if (lane && lane !== active) { active = lane; mark(); }
+  }, { passive: true });
+}
+main.addEventListener("click", (e) => {
+  const tab = e.target.closest(".fy-tab");
+  if (tab) { active = tab.dataset.lane; mark(); showCol(motion()); return; }
+  const card = e.target.closest(".fy-card");
+  if (card) open(card.dataset.key);
+});
+wide.addEventListener("change", () => showCol("instant"));
+
+// Detail: the card's own template in a modal sheet; closing it puts focus back on the card.
+const byKey = (sel, key) => [...main.querySelectorAll(sel)].find((el) => (el.dataset.key ?? el.dataset.detail) === key);
+function open(key) {
+  const tpl = byKey("template[data-detail]", key);
+  if (!tpl) return;
+  opener = key;
+  document.getElementById("fy-dbody").replaceChildren(tpl.content.cloneNode(true));
+  if (!sheet.open) sheet.showModal();
+  sheet.querySelector("[data-close]")?.focus();
+}
+// On refresh an open detail shows the fresh data, with focus back on the same control.
+function reopen() {
+  const f = document.activeElement, copy = f?.dataset?.copy, href = f?.getAttribute?.("href");
+  open(opener);
+  const again = [...sheet.querySelectorAll("[data-copy], a[href]")].find((el) => (copy && el.dataset.copy === copy) || (href && el.getAttribute("href") === href));
+  again?.focus();
+}
+sheet.addEventListener("click", (e) => { if (e.target === sheet || e.target.closest("[data-close]")) sheet.close(); });
+sheet.addEventListener("close", () => byKey(".fy-card", opener)?.focus());
+// Read-only: a copy button only puts text on the clipboard.
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-copy]");
+  if (!b) return;
+  const label = b.innerHTML;
+  navigator.clipboard?.writeText(b.dataset.copy).then(() => { b.textContent = "Copied"; setTimeout(() => (b.innerHTML = label), 1400); }, () => {});
+});
+
+// Swap in a fresh board every ${REFRESH_MS / 1000} seconds, keeping focus, the picked tab and an open detail.
 let last = main.innerHTML;
 stamp();
+wire();
 setInterval(async () => {
   try {
-    const html = await (await fetch("/board", { cache: "no-store" })).text();
+    const html = await (await fetch("/board" + location.search, { cache: "no-store" })).text();
     if (html !== last) {
       last = html;
-      const focused = main.contains(document.activeElement) ? document.activeElement.getAttribute("href") : null;
+      const f = main.contains(document.activeElement) ? document.activeElement : null;
+      const same = f && (f.dataset.key ? (el) => el.dataset.key === f.dataset.key : f.dataset.lane ? (el) => el.dataset.lane === f.dataset.lane : (el) => el.getAttribute("href") === f.getAttribute("href"));
       main.innerHTML = html;
-      if (focused) [...main.querySelectorAll("a")].find((a) => a.getAttribute("href") === focused)?.focus();
+      wire();
+      if (same) [...main.querySelectorAll("[data-key], [data-lane], a[href]")].find(same)?.focus();
+      if (sheet.open) reopen();
     }
     stamp();
   } catch {}
@@ -122,7 +195,7 @@ export function factoryServer(sources = liveSources) {
     }
     const headers = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-factory": "1" };
     if (req.method === "HEAD") return res.writeHead(200, headers).end(); // factory.mjs asks "are you up?"; skip the reads
-    const body = await sections(sources);
+    const body = await sections(sources, new URL(req.url, "http://x").searchParams.get("repo"));
     res.writeHead(200, headers).end(pathname === "/" ? page(body) : body);
   });
 }

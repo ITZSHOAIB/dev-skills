@@ -29,13 +29,16 @@ async function start() {
   return { call, stop: () => { child.kill(); fs.rmSync(home, { recursive: true, force: true }); } };
 }
 
-test("GET /pending reports the waiting question and how many queue behind it", async (t) => {
+test("GET /pending reports the waiting question, when it was asked, and how many queue behind it", async (t) => {
   const s = await start();
   t.after(s.stop);
   assert.deepEqual(await (await s.call("GET", "/pending")).json(), { current: null, queued: 0 });
   await s.call("POST", "/ask", { question: "Ship it?", rec: "yes", from: "ship #42" });
   await s.call("POST", "/ask", { question: "And docs?", from: "ship #43" });
-  assert.deepEqual(await (await s.call("GET", "/pending")).json(), { current: { question: "Ship it?", from: "ship #42" }, queued: 1 });
+  const before = Date.now();
+  const { current, queued } = await (await s.call("GET", "/pending")).json();
+  assert.deepEqual({ question: current.question, from: current.from, queued }, { question: "Ship it?", from: "ship #42", queued: 1 });
+  assert.ok(current.since <= before && before - current.since < 60000, "since is when it was asked");
 });
 
 test("GET /pending needs the agent key", async (t) => {

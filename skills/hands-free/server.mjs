@@ -41,7 +41,7 @@ function alert(body) {
   }
 }
 
-let current = null; // { id, question, rec, from }: the question on the phone now
+let current = null; // { id, question, rec, from, since }: the question on the phone now
 const queue = []; // questions from other agents, asked in turn once current is answered
 const log = []; // { kind: "ask" | "answer" | "say", text, at }
 const answers = new Map(); // id -> answer text
@@ -231,7 +231,7 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === "POST" && url.pathname === "/ask" && agentOk) {
     const { question, rec, from } = await body(req);
-    const q = { id: Date.now().toString(36) + crypto.randomBytes(2).toString("hex"), question, rec: rec || "", from: from || "" };
+    const q = { id: Date.now().toString(36) + crypto.randomBytes(2).toString("hex"), question, rec: rec || "", from: from || "", since: Date.now() };
     if (current) queue.push(q); // two agents grilling at once: wait your turn, never replace
     else activate(q);
     return send(res, 200, { id: q.id });
@@ -239,7 +239,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && url.pathname === "/voice" && agentOk) return send(res, 200, { ready: voiceReady });
   // For the factory dashboard: is a question waiting on the human, and how many behind it.
   if (req.method === "GET" && url.pathname === "/pending" && agentOk) {
-    return send(res, 200, { current: current && { question: current.question, from: current.from }, queued: queue.length });
+    return send(res, 200, { current: current && { question: current.question, from: current.from, since: current.since }, queued: queue.length });
   }
   if (req.method === "GET" && url.pathname === "/wait" && agentOk) {
     const id = url.searchParams.get("id");

@@ -20,12 +20,13 @@ On `/factory stop`, run `node <skill dir>/factory.mjs stop` and say it stopped.
 
 ## What the page shows
 
-Each card names the repo and worktree, and links its PR, its issue, and its guided-review page when one is up.
+A kanban board with four columns. On a phone they become tabs with counts. Each card names the repo and worktree. Tapping it opens a detail with its PR, its issue, its guided-review page when one is up, and one action. Every action is a link or a copy to the clipboard. `?repo=<name>` filters the board to one repo.
 
-| Section | Shows |
+| Column | Shows |
 |---|---|
-| **Needs me** | An agent waiting on input, an unanswered worker question in the orchestration inbox, a hands-free question waiting, a draft PR with all checks passed |
-| **Running** | Each working agent: its task, its last message, and its PR with checks |
-| **Tidy** | Worktrees whose PR is merged or closed |
+| **Waiting on you** | An agent waiting on input, an unanswered worker question in the orchestration inbox, a hands-free question waiting; headed by the question, longest wait first |
+| **Ready for review** | A draft PR with all checks passed |
+| **Working** | Each working agent: its task, its last message, and its PR with checks; failing checks first |
+| **Done, tidy up** | Worktrees whose PR is merged or closed |
 
 It is served at `https://<this machine>.<tailnet>.ts.net:8477/` (local port 18477). If another `tailscale serve` already holds 8477, start leaves it alone and serves on this machine only.

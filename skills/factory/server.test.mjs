@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { factoryServer } from "./server.mjs";
+import { factoryServer, withTimes } from "./server.mjs";
 
 async function listen(sources) {
   const server = factoryServer(sources);
@@ -11,14 +11,15 @@ async function listen(sources) {
 
 const working = { repo: "app", displayName: "app-12", branch: "feat/12-x", agents: [{ state: "working", prompt: "/ship #12", lastAssistantMessage: "Building." }] };
 
-test("GET / serves the page with the three sections and the project link", async (t) => {
+test("GET / serves the kanban with its four columns and the project link", async (t) => {
   const s = await listen({ worktrees: async () => [working] });
   t.after(s.close);
   const res = await fetch(`${s.base}/`);
   assert.equal(res.status, 200);
   assert.match(res.headers.get("content-type"), /text\/html/);
   const html = await res.text();
-  for (const h of ["Needs me", "Running", "Tidy"]) assert.match(html, new RegExp(`<h2[^>]*>${h}`));
+  for (const h of ["Waiting on you", "Ready for review", "Working", "Done, tidy up"]) assert.match(html, new RegExp(`<h2[^>]*>[\\s\\S]{0,80}${h}`));
+  assert.match(html, /<dialog[^>]*class="fy-sheet"/);
   assert.match(html, /href="https:\/\/github.com\/users\/ITZSHOAIB\/projects\/1"/);
   assert.match(html, /\/ship #12/);
 });
@@ -32,12 +33,32 @@ test("data is read fresh on every request", async (t) => {
   assert.equal(calls, 2);
 });
 
-test("GET /board serves just the sections, for the page to refresh", async (t) => {
+test("GET /board serves just the board, for the page to refresh", async (t) => {
   const s = await listen({ worktrees: async () => [working] });
   t.after(s.close);
   const html = await (await fetch(`${s.base}/board`)).text();
   assert.doesNotMatch(html, /<html/);
-  assert.match(html, /<h2[^>]*>Running/);
+  assert.match(html, /class="fy-track"/);
+  assert.match(html, /\/ship #12/);
+});
+
+test("?repo= filters the board to one repo, on the page and on refresh", async (t) => {
+  const other = { ...working, repo: "site", displayName: "site-3", agents: [{ state: "working", prompt: "/ship site#3" }] };
+  const s = await listen({ worktrees: async () => [working, other] });
+  t.after(s.close);
+  for (const p of ["/?repo=site", "/board?repo=site"]) {
+    const html = await (await fetch(`${s.base}${p}`)).text();
+    assert.match(html, /\/ship site#3/, p);
+    assert.doesNotMatch(html, /\/ship #12/, p);
+  }
+  assert.match(await (await fetch(`${s.base}/`)).text(), /fetch\("\/board" \+ location\.search/);
+});
+
+test("worker questions take their time from the full inbox listing", () => {
+  const concise = [{ id: "a", type: "question", handled: false, body: "Q?" }, { id: "b", type: "status", handled: true }];
+  const full = [{ id: "a", created_at: "2026-11-30T08:21:49Z" }];
+  assert.deepEqual(withTimes(concise, full), [{ ...concise[0], createdAt: "2026-11-30T08:21:49Z" }, concise[1]]);
+  assert.deepEqual(withTimes(concise, null), concise);
 });
 
 test("the page refreshes itself about every 10 seconds", async (t) => {
@@ -62,6 +83,7 @@ test("a source that fails shows as a note, and the rest still renders", async (t
   const html = await (await fetch(`${s.base}/board`)).text();
   assert.match(html, /\/ship #12/);
   assert.match(html, /Couldn't read the orchestration inbox/);
+  assert.match(html, /class="fy-warn"/);
 });
 
 test("unknown paths are 404", async (t) => {
