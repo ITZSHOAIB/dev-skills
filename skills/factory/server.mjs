@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { board, render } from "./board.mjs";
+import { board, render, STYLES } from "./board.mjs";
 import { tailscale } from "./tailscale.mjs";
 
 export const PROJECT = "https://github.com/users/ITZSHOAIB/projects/1";
@@ -51,7 +51,7 @@ async function sections(sources) {
   const got = await Promise.allSettled(names.map((n) => (sources[n] ? sources[n]() : null)));
   const data = Object.fromEntries(names.map((n, i) => [n, got[i].status === "fulfilled" ? got[i].value : null]));
   const warnings = names.filter((n, i) => got[i].status === "rejected")
-    .map((n) => `<p class="warn">Couldn't read ${LABELS[n]}, so it is missing below.</p>`);
+    .map((n) => `<p class="fy-warn">Couldn't read ${LABELS[n]}, so it is missing below.</p>`);
   const b = board({ worktrees: data.worktrees ?? [], inbox: data.inbox ?? [], handsFree: data.handsFree, reviewPage: data.reviewPage ?? (() => null) });
   return warnings.join("\n") + render(b);
 }
@@ -60,49 +60,43 @@ const page = (body) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
 <title>Factory</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
-:root { color-scheme: light dark; --bg: #f6f7f9; --card: #fff; --fg: #15171a; --muted: #4f5560; --line: #d5d9e0; --link: #0b57d0; --accent: #b3261e; --warn-bg: #fff4d6; }
-@media (prefers-color-scheme: dark) { :root { --bg: #0e0f12; --card: #17191e; --fg: #eceef2; --muted: #a9afba; --line: #2c3038; --link: #8ab4f8; --accent: #ff8a80; --warn-bg: #3a2f10; } }
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-header, main { max-width: 860px; margin: 0 auto; padding: 0 16px; }
-header { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; justify-content: space-between; padding-top: 16px; }
-h1 { font-size: 1.4rem; margin: 0; }
-h2 { font-size: 1.1rem; margin: 24px 0 8px; }
-#needs .count { color: var(--accent); }
-h3 { font-size: 1rem; margin: 2px 0; overflow-wrap: anywhere; }
-a { color: var(--link); }
-a:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; border-radius: 2px; }
-.cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
-.card p { margin: 2px 0; overflow-wrap: anywhere; }
-.where, .muted, .updated, .empty { color: var(--muted); }
-.where { font-size: .85rem; }
-.note { font-weight: 600; }
-.links { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px !important; }
-.warn { background: var(--warn-bg); border-radius: 6px; padding: 6px 10px; }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+html, body { margin: 0; }
+body { background: #f2f4f3; }
+@media (prefers-color-scheme: dark) { body { background: #111415; } }
+.fy-page { min-height: 100vh; }
+.fy-wrap { max-width: 1040px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-bottom: 40px; }
+${STYLES}
 </style>
 </head>
 <body>
-<header>
+<div class="fy fy-page">
+<div class="fy-wrap">
+<header class="fy-top">
 <h1>Factory</h1>
-<p><a href="${PROJECT}">Factory project</a> <span class="updated" id="updated"></span></p>
+<p><span>Updated <time id="fy-updated"></time></span><a href="${PROJECT}">Project board</a></p>
 </header>
-<main id="board">
+<main id="fy-board">
 ${body}
 </main>
+</div>
+</div>
 <script>
 // Swap in fresh sections every ${REFRESH_MS / 1000} seconds, keeping keyboard focus on the same link.
-const main = document.getElementById("board");
-const stamp = () => { document.getElementById("updated").textContent = "· updated " + new Date().toLocaleTimeString(); };
+const main = document.getElementById("fy-board");
+const stamp = () => { document.getElementById("fy-updated").textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }); };
+let last = main.innerHTML;
 stamp();
 setInterval(async () => {
   try {
     const html = await (await fetch("/board", { cache: "no-store" })).text();
-    if (html !== main.innerHTML) {
+    if (html !== last) {
+      last = html;
       const focused = main.contains(document.activeElement) ? document.activeElement.getAttribute("href") : null;
       main.innerHTML = html;
       if (focused) [...main.querySelectorAll("a")].find((a) => a.getAttribute("href") === focused)?.focus();

@@ -24,7 +24,7 @@ test("a working agent goes to Running with its task, last message and PR checks"
   assert.equal(b.running.length, 1);
   assert.equal(b.running[0].title, "app#12");
   assert.equal(b.running[0].detail, "Building.");
-  assert.equal(b.running[0].pr.checks, "1/3 passed, 2 pending");
+  assert.equal(b.running[0].pr.checks, "1 of 3 passed, 2 pending");
   assert.equal(b.needsMe.length, 0);
 });
 
@@ -65,15 +65,15 @@ test("an unanswered worker question needs me, placed in the worktree whose agent
   const b = board({ worktrees, inbox });
   const q = b.needsMe.filter((c) => c.kind === "question");
   assert.equal(q.length, 1);
-  assert.equal(q[0].detail, "Local or cloud?");
+  assert.equal(q[0].title, "Local or cloud?");
   assert.equal(q[0].worktree, "app-12");
 });
 
 test("a waiting hands-free question needs me", () => {
   const b = board({ worktrees: [], handsFree: { question: "Ship it?", from: "ship #42" } });
   assert.equal(b.needsMe[0].kind, "hands-free");
-  assert.equal(b.needsMe[0].detail, "Ship it?");
-  assert.match(b.needsMe[0].title, /ship #42/);
+  assert.equal(b.needsMe[0].title, "Ship it?");
+  assert.equal(b.needsMe[0].worktree, "ship #42");
 });
 
 test("the issue link comes from the linked issue, else from the branch number", () => {
@@ -102,4 +102,49 @@ test("render escapes what agents wrote and links PR, issue, review and the proje
 
 test("an empty section says so", () => {
   assert.match(render(board({ worktrees: [] })), /Nothing needs you/);
+});
+
+test("Needs me leads with what blocks a person now: hands-free, then worker questions, then waiting agents, then drafts", () => {
+  const worktrees = [
+    wt({ displayName: "draft", linkedPR: pr() }),
+    wt({ displayName: "wait", agents: [agent({ state: "waiting", prompt: "Your task ID is: task_q" })] }),
+  ];
+  const inbox = [{ type: "question", handled: false, body: "Which?", payload: { taskId: "task_q" } }];
+  const b = board({ worktrees, inbox, handsFree: { question: "Ship it?", from: "ship #42" } });
+  assert.deepEqual(b.needsMe.map((c) => c.kind), ["hands-free", "question", "agent", "draft-ready"]);
+});
+
+test("among waiting agents, the one waiting longest comes first", () => {
+  const b = board({ worktrees: [wt({ agents: [
+    agent({ state: "waiting", taskTitle: "newer", stateStartedAt: 2000 }),
+    agent({ state: "blocked", taskTitle: "older", stateStartedAt: 1000 }),
+  ] })] });
+  assert.deepEqual(b.needsMe.map((c) => c.title), ["older", "newer"]);
+});
+
+test("cards carry the state label, when that state began, and the PR's check counts", () => {
+  const b = board({ worktrees: [wt({ linkedPR: pr({ state: "open" }), agents: [agent({ stateStartedAt: 1000 })] })] });
+  const c = b.running[0];
+  assert.equal(c.state, "Working");
+  assert.equal(c.since, 1000);
+  assert.deepEqual(c.pr.sum, { total: 3, passed: 3, failed: 0, pending: 0 });
+});
+
+test("render leads with the counts and the most urgent item", () => {
+  const b = board({ worktrees: [wt({ linkedPR: pr() }), wt({ displayName: "w2", agents: [agent()] })], handsFree: { question: "Ship it?", from: "ship #42" } });
+  const html = render(b, { now: 0 });
+  assert.match(html, /class="fy-tally"[\s\S]*2[\s\S]*Needs me[\s\S]*1[\s\S]*Running[\s\S]*0[\s\S]*Tidy/);
+  assert.match(html, /class="fy-row fy-next"[\s\S]*Ship it\?/);
+});
+
+test("render draws the checks to scale and says them in words", () => {
+  const b = board({ worktrees: [wt({ linkedPR: pr({ state: "open", checksSummary: { state: "pending", total: 4, passed: 2, failed: 1, pending: 1 } }), agents: [agent()] })] });
+  const html = render(b, { now: 0 });
+  assert.match(html, /2 of 4 passed, 1 failed, 1 pending/);
+  assert.match(html, /flex-grow:\s*2[^"]*"[^>]*class="fy-seg pass"|class="fy-seg pass"[^>]*style="flex-grow:\s*2/);
+});
+
+test("render says how long an item has been in its state", () => {
+  const b = board({ worktrees: [wt({ agents: [agent({ state: "waiting", stateStartedAt: 0 })] })] });
+  assert.match(render(b, { now: 14 * 60000 }), /14 min/);
 });
