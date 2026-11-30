@@ -151,8 +151,10 @@ export function reviewServer({ reviews = skillReviews, gh = runGh } = {}) {
     if (req.method === "POST" && post) {
       const send = (status, value) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(value));
       try {
-        // A cross-site page can send a form post to the tailnet address; only this page's own JSON fetch gets through.
-        if (req.headers.origin && req.headers.origin !== `http://${req.headers.host}`) throw new HttpError(403, "Cross-site request refused");
+        // Only the served page's own fetch gets through: it sends an Origin, and both Origin and Host name the bound address.
+        // That turns away curl with no Origin, cross-site form posts, and DNS-rebinding pages that send their own name as Host.
+        const bound = `${req.socket.localAddress}:${req.socket.localPort}`;
+        if (req.headers.host !== bound || req.headers.origin !== `http://${bound}`) throw new HttpError(403, "Cross-site request refused");
         if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) throw new HttpError(415, "Send JSON");
         const file = join(reviews, `${post}.json`);
         if (!existsSync(file)) throw new HttpError(404, "No such review");

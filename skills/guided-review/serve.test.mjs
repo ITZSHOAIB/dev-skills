@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import http from "node:http";
 import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -68,8 +69,9 @@ const choices = {
   overall: "Thanks.",
 };
 
+// The page's own fetch sends its Origin; a request without one is not from the page.
 const post = (base, body, headers = {}) =>
-  fetch(`${base}/${review.slug}/review`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+  fetch(`${base}/${review.slug}/review`, { method: "POST", headers: { "content-type": "application/json", origin: base, ...headers }, body: JSON.stringify(body) });
 
 test("Post review sends one /fix review: inline comments in the diff, the rest in the body", async (t) => {
   const { gh, calls } = stubGh();
@@ -122,8 +124,25 @@ test("Post review refuses nothing approved, unknown findings, and cross-site req
   assert.equal((await post(s.base, { ...choices, findings: [] })).status, 400);
   assert.equal((await post(s.base, { ...choices, findings: [{ id: "F9", note: "" }] })).status, 400);
   assert.equal((await post(s.base, choices, { origin: "https://evil.example" })).status, 403);
-  const form = await fetch(`${s.base}/${review.slug}/review`, { method: "POST", headers: { "content-type": "text/plain" }, body: JSON.stringify(choices) });
+  const form = await fetch(`${s.base}/${review.slug}/review`, { method: "POST", headers: { "content-type": "text/plain", origin: s.base }, body: JSON.stringify(choices) });
   assert.equal(form.status, 415);
+  assert.equal(calls.length, 0);
+});
+
+// A tailnet device with curl sends no Origin, and a DNS-rebinding page sends its own name as Host and Origin.
+test("Post review refuses a request without an Origin, or for a host other than the bound address", async (t) => {
+  const { gh, calls } = stubGh();
+  const s = await listen(gh);
+  t.after(s.close);
+  const noOrigin = await fetch(`${s.base}/${review.slug}/review`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(choices) });
+  assert.equal(noOrigin.status, 403);
+  const port = new URL(s.base).port;
+  const rebound = await new Promise((done, fail) => {
+    const req = http.request(`${s.base}/${review.slug}/review`, { method: "POST", headers: { host: `evil.example:${port}`, origin: `http://evil.example:${port}`, "content-type": "application/json" } }, (res) => done(res.statusCode));
+    req.on("error", fail);
+    req.end(JSON.stringify(choices));
+  });
+  assert.equal(rebound, 403);
   assert.equal(calls.length, 0);
 });
 
