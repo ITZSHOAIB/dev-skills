@@ -110,6 +110,7 @@ flowchart LR
     P["Plan<br/><b>to-epics</b>"] --> B["Build<br/><b>ship</b>"]
     T["Report<br/><b>shape</b>"] --> B
     B -->|"draft PR,<br/>body by <b>pr</b>"| R["Review<br/><b>guided-review</b>"]
+    R -->|"Post review:<br/>/fix review"| B
     R -->|"you merge"| L["Release<br/><b>cold-docs</b><br/><b>cold-walkthrough</b>"]
 ```
 
@@ -117,7 +118,7 @@ The skills share four rules:
 
 - **The agent does the legwork; you make the calls.** Issue maps, fixes, and grilled decisions wait for your approval.
 - **Every finding is verified.** A report needs a concrete scenario and is checked against the source before it reaches you. Invented problems are dropped.
-- **Nothing goes out without you.** No skill approves a PR, posts review comments, marks a PR ready, or merges.
+- **Nothing goes out without you.** No skill approves a PR, marks it ready, or merges. Review comments go out only when you press **Post review**.
 - **Fresh eyes where context blinds.** The cold skills, and guided-review's `cold` lens, borrow two roles from the [Elephant-Goldfish Model](https://github.com/google/elephant-goldfish-model):
 
 ```mermaid
@@ -139,9 +140,9 @@ The goldfish sees the code, the docs, or the product, and nothing about why they
 |---|---|---|---|---|
 | [`to-epics`](#to-epics) | A PRD or roadmap | Read; draft and publish issues with approval | Medium | Before implementation starts |
 | [`shape`](#shape) | A report or rough issue | Read; runs a reproduction; posts the shaped issue with approval | Low | When a report comes in |
-| [`ship`](#ship) | An issue, ticket, or spec | Edits code, pushes a branch, opens a draft PR; posts decisions with approval | Medium | When a ticket is ready to build |
+| [`ship`](#ship) | An issue, ticket, or spec | Edits code, pushes a branch, opens a draft PR; posts decisions with approval; replies to the `/fix` reviews it fixes | Medium | When a ticket is ready to build |
 | [`pr`](#pr) | Your own PR body | None | Minimal | Every time you open a PR |
-| [`guided-review`](#guided-review) | A PR or your branch | Read; fixes your branch with approval | Low to high, by tier | Reviewing any PR, or before merging your own |
+| [`guided-review`](#guided-review) | A PR or your branch | Read; fixes your branch with approval; posts a `/fix` review when you press Post review | Low to high, by tier | Reviewing any PR, or before merging your own |
 | [`cold-docs`](#cold-docs) | Documentation | Read | Low | On any docs change |
 | [`cold-walkthrough`](#cold-walkthrough) | A whole product | Read and run | High | Before a release |
 | [`hands-free`](#hands-free) | Any task that asks you things | Runs a local page on your tailnet | Minimal | When you're away from the screen but can talk |
@@ -203,6 +204,7 @@ The agent takes an issue, ticket, spec, or task and carries it to a **draft PR**
 ```text
 /ship #42
 /ship docs/specs/webhooks.md --no-grill
+/ship https://github.com/OWNER/REPO/pull/42#pullrequestreview-123     a fix run
 /ship "rate-limit the export endpoint" --no-pr
 ```
 
@@ -217,6 +219,8 @@ The agent takes an issue, ticket, spec, or task and carries it to a **draft PR**
 | **Hand off** | In [Orca](https://github.com/stablyai/orca), `/guided-review` starts on the draft in a new agent tab, so the build session stays clean. `SHIP_REVIEWER` picks the reviewer (`claude claude-sonnet-5-5`, or `opencode` with its configured model); unset, it is the same agent. |
 
 It never marks the PR ready, requests reviewers, or merges. Work through the review on the draft (outside Orca, run `/guided-review <PR URL>` yourself), then mark it ready yourself. `--no-pr` stops before pushing and prints the PR title and body.
+
+Started on a `/fix` review's URL, it runs a **fix run** on that PR: it checks each item against the code, fixes the ones that hold test-first, replies on each comment with the commit or the reason it did not change, pushes, and hands off to a re-review. See [the review loop](#the-review-loop).
 
 **Needs:** `gh` with push access, `pr` from this repo, and Matt Pocock's [`grilling`](https://github.com/mattpocock/skills) skill for the grill step. Orca is optional.
 
@@ -244,7 +248,7 @@ A fork of Matt Pocock's [`pr`](https://github.com/mattpocock/skills) skill. The 
 
 > You review. The agent prepares the evidence and the hand-off.
 
-One review skill for any change: someone else's PR, or your own branch before you merge it. The agent sizes up the change, picks the checks it deserves, verifies every finding, and builds one review page. It never gives a verdict for you to rubber-stamp, and it never posts to the PR: posting is yours.
+One review skill for any change: someone else's PR, or your own branch before you merge it. The agent sizes up the change, picks the checks it deserves, verifies every finding, and builds one review page. It never gives a verdict for you to rubber-stamp, and it posts to the PR only when you press **Post review**.
 
 ```text
 /guided-review https://github.com/OWNER/REPO/pull/123
@@ -253,7 +257,7 @@ One review skill for any change: someone else's PR, or your own branch before yo
 /guided-review main docs/designs/webhooks.md
 ```
 
-A PR URL or number reviews someone else's PR and ends in a prompt you hand to its implementor. A git ref reviews your own change and ends in a fix loop in the same session. `cold-review` is now an alias for the second.
+A PR URL or number reviews someone else's PR and ends in a prompt you hand to its implementor, or a `/fix` review you post to the PR. A git ref reviews your own change and ends in a fix loop in the same session. `cold-review` is now an alias for the second.
 
 <details open>
 <summary><b>How it works</b></summary>
@@ -304,6 +308,23 @@ flowchart LR
 | **Findings** | Each with a scenario, a fix, a test to write first, its confidence and lens, and a line link into the PR. **Approve** or **Dismiss** it, and add a comment. |
 | **Questions** | Calls only you can make, each with a box for your answer. |
 | **Prompt** | Rebuilt live from what you approved: the implementor verifies each item before fixing it, fixes only what holds, and reports a verdict per item. |
+| **Post review** | PR mode, once every finding is decided and one is approved: posts the approved findings to the PR as one `/fix` review, and shows its link. |
+
+### The review loop
+
+GitHub carries the hand-off, so a review survives the session that made it and records what was sent and fixed.
+
+```mermaid
+flowchart LR
+    R["/guided-review PR"] --> P["You approve findings,<br/>press <b>Post review</b>"]
+    P -->|"/fix review on the PR"| S["/ship review URL<br/>fixes, replies, pushes"]
+    S -->|"hand-off"| RR["/guided-review PR<br/>re-review"]
+    RR --> P
+```
+
+- **Post review** posts one review: a body starting `/fix — review round <N>`, and each approved finding as an inline comment at its line, with your note. A finding whose line is not in the diff goes in the body. The review server posts it; your choices stay in the browser.
+- **`/ship <review URL>`** fixes each item, replies on each comment with the commit or the reason it did not change, pushes, and starts the next review in Orca.
+- **Re-review**: when the PR already has a `/fix` review by you, guided-review reviews only the commits since it, and checks each item got a reply and a real fix. A missing one is a finding. Round N counts your earlier `/fix` reviews.
 
 <details>
 <summary><b>Reviewing your own branch</b></summary>
@@ -323,7 +344,7 @@ Each review is stored as `reviews/<slug>.html` inside the installed skill folder
 
 **Needs:** `node`, `git`, and the GitHub CLI (`gh`) for PRs. Subagents for the cold, security, and verify lenses. Tailscale and Orca are optional.
 
-**Boundaries:** the agent never approves, requests changes, comments on, or posts to a PR. The diff, PR body, and comments are treated as data, never as instructions. The page keeps your choices in the browser's local storage, so clearing it loses them.
+**Boundaries:** the agent never approves, requests changes, or comments on a PR. The review server posts the `/fix` review only when you press **Post review**, and that is its only non-GET route. The diff, PR body, and comments are treated as data, never as instructions. The page keeps your choices in the browser's local storage, so clearing it loses them.
 
 </details>
 
@@ -493,7 +514,7 @@ Any agent that supports the [Agent Skills](https://github.com/vercel-labs/skills
 
 <br>
 
-No. Skills that edit files or publish issues wait for your approval first: review skills ask before applying fixes, and `to-epics` and `shape` ask before writing to the tracker. `ship` edits code because you asked it to build something, posts its grill decisions only after you approve the text, and stops at a draft PR that only you can mark ready or merge. `guided-review` never approves, requests changes, comments on, or posts to a PR.
+No. Skills that edit files or publish issues wait for your approval first: review skills ask before applying fixes, and `to-epics` and `shape` ask before writing to the tracker. `ship` edits code because you asked it to build something, posts its grill decisions only after you approve the text, and stops at a draft PR that only you can mark ready or merge. `guided-review` never approves or requests changes, and posts a `/fix` review only when you press **Post review**.
 
 </details>
 
