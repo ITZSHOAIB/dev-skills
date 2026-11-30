@@ -466,14 +466,16 @@ The page is a kanban board with four columns, one per stage of the work:
 
 | Column | Shows |
 |---|---|
-| **Waiting on you** | An agent waiting on input, an unanswered worker question, a hands-free question waiting. The question is the headline, and the item that has waited longest comes first. |
+| **Waiting on you** | An agent waiting on input, an unanswered worker question, a hands-free question waiting, an epic whose next slice is due. The question is the headline, and the item that has waited longest comes first. |
 | **Ready for review** | A draft PR with all checks passed |
-| **Working** | Each working agent with its task, last message, and PR checks. Failing checks come first. |
+| **Working** | Each working agent with its task, last message, and PR checks. An agent with no activity for an hour is tagged **Stale** and comes first, then failing checks. |
 | **Done, tidy up** | Worktrees whose PR is merged or closed |
+
+An epic is due when it has an unticked slice and nothing is in flight: no `ready-for-agent` or `agent-building` label, and no open `Part of #<epic>` PR. Its card says which slice is next, so it can be shaped or labelled.
 
 The top line says how many are waiting on you and the longest wait, for example "2 waiting on you · longest 1 h". Repo chips filter the board. On a phone the columns become tabs with big counts; swipe or tap to change column. Tap a card for its detail and its one action: open the guided review or PR, or copy a task ID or worktree name. Each card names the repo and worktree and links its PR, its issue, and its guided-review page when one is up. The link is `https://<machine>.<tailnet>.ts.net:8477/`, next to hands-free's 8470; without Tailscale the page is on `http://127.0.0.1:18477/` only.
 
-**Needs:** `node` and the `orca` CLI. [Tailscale](https://tailscale.com) with MagicDNS and HTTPS certificates on, for the phone link.
+**Needs:** `node` and the `orca` CLI; `gh` for the epic cards. [Tailscale](https://tailscale.com) with MagicDNS and HTTPS certificates on, for the phone link.
 
 ---
 
