@@ -171,7 +171,14 @@ test("an epic with an unticked slice and nothing in flight gets a card naming it
   assert.equal(c.title, "Slice 3 of #5 is next: shape it, or label it if shaped");
   assert.equal(c.repo, "app");
   assert.deepEqual(c.issue, { number: 5, url: "https://github.com/me/app/issues/5" });
-  assert.equal(c.since, 2000);
+  assert.equal(c.since, null);
+});
+
+test("an epic card neither jumps the wait order nor sets the lead's longest wait", () => {
+  const now = 3 * 86400000;
+  const b = board({ now, epics: { issues: [epic()], prs: [] }, worktrees: [wt({ agents: [agent({ state: "blocked", stateStartedAt: now - 10 * 60000 })] })] });
+  assert.deepEqual(b.reply.map((c) => c.kind), ["agent", "epic"]);
+  assert.match(render(b, { now }), /class="fy-lead"[\s\S]*longest 10 min/);
 });
 
 test("an epic labelled ready-for-agent or agent-building gets no card", () => {

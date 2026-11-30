@@ -51,12 +51,13 @@ export const liveSources = {
   },
 };
 
-// Open epics and open PRs across the owner's repos, one search each. No gh reads as empty.
+// Open epics and open PRs across the signed-in user's repos, one search each. No gh reads as empty.
 export async function readEpics(gh) {
   try {
+    const { login } = await gh("api", "user");
     const [issues, prs] = await Promise.all([
-      gh("search", "issues", "--owner", "ITZSHOAIB", "--label", "epic", "--state", "open", "--limit", "500", "--json", "number,title,body,labels,repository,url,updatedAt"),
-      gh("search", "prs", "--owner", "ITZSHOAIB", "--state", "open", "--limit", "500", "--json", "number,body,repository"),
+      gh("search", "issues", "--owner", login, "--label", "epic", "--state", "open", "--limit", "500", "--json", "number,title,body,labels,repository,url,updatedAt"),
+      gh("search", "prs", "--owner", login, "--state", "open", "--limit", "500", "--json", "number,body,repository"),
     ]);
     return { issues, prs };
   } catch (e) {
@@ -65,13 +66,13 @@ export async function readEpics(gh) {
   }
 }
 
-// Keeps what read() gave for ms, so the 10-second refresh doesn't hit GitHub each time. A failure is not kept.
-export function cached(ms, read, clock = Date.now) {
-  let at = -Infinity, value;
+// Keeps what read() gave for ms, so the 10-second refresh doesn't hit GitHub each time. A failure is kept for failMs.
+export function cached(ms, read, clock = Date.now, failMs = 60000) {
+  let until = -Infinity, value;
   return () => {
-    if (clock() - at < ms) return value;
-    at = clock();
-    value = read().catch((e) => { at = -Infinity; throw e; });
+    if (clock() < until) return value;
+    until = clock() + ms;
+    value = read().catch((e) => { until = clock() + failMs; throw e; });
     return value;
   };
 }

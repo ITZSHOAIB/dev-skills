@@ -129,7 +129,7 @@ export function board({ worktrees = [], inbox = [], handsFree = null, epics = nu
   for (const e of dueEpics(epics ?? {})) {
     reply.push({ ...base({ repo: e.repository?.name ?? "GitHub", displayName: `epic #${e.number}` }), issue: { number: e.number, url: e.url },
       key: `epic:${e.repository?.nameWithOwner}#${e.number}`, lane: "reply", kind: "epic", status: "Next slice",
-      title: `Slice ${e.slice} of #${e.number} is next: shape it, or label it if shaped`, task: oneLine(e.title, 120), since: time(e.updatedAt) });
+      title: `Slice ${e.slice} of #${e.number} is next: shape it, or label it if shaped`, task: oneLine(e.title, 120), since: null }); // no one has been waiting: keep it out of the wait order and the lead
   }
 
   // Longest wait first; undated last. Working: stale first, then failing checks. Tidy: newest first.

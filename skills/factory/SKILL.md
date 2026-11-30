@@ -29,6 +29,6 @@ A kanban board with four columns. On a phone they become tabs with counts. Each 
 | **Working** | Each working agent: its task, its last message, and its PR with checks. An agent with no activity for 60 minutes is tagged **Stale**; stale first, then failing checks |
 | **Done, tidy up** | Worktrees whose PR is merged or closed |
 
-An epic (an open issue labelled `epic` in any of your repos) is due when its body has an unticked `- [ ]` slice and nothing is in flight: no `ready-for-agent` or `agent-building` label, and no open PR in its repo whose body says `Part of #<epic>`. Its card reads "Slice N of #<epic> is next" and links the epic. GitHub is asked at most every 5 minutes.
+An epic (an open issue labelled `epic` in any repo of the account `gh` is signed in to) is due when its body has an unticked `- [ ]` slice and nothing is in flight: no `ready-for-agent` or `agent-building` label, and no open PR in its repo whose body says `Part of #<epic>`. Its card reads "Slice N of #<epic> is next" and links the epic. GitHub is asked at most every 5 minutes, or a minute after a failed read. Epic cards sort after everything that is waiting.
 
 It is served at `https://<this machine>.<tailnet>.ts.net:8477/` (local port 18477). If another `tailscale serve` already holds 8477, start leaves it alone and serves on this machine only.
