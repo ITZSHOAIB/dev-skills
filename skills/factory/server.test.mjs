@@ -96,8 +96,19 @@ test("GET /board serves just the board, for the page to refresh", async (t) => {
   t.after(s.close);
   const html = await (await fetch(`${s.base}/board`)).text();
   assert.doesNotMatch(html, /<html/);
-  assert.match(html, /class="fy-track"/);
+  assert.match(html, /class="fy-lanes"/);
   assert.match(html, /\/ship #12/);
+});
+
+// The swipe itself needs a browser; this checks the page wires the tabs to the track on load and on every refresh.
+test("on a phone a lane tab scrolls its lane into view, and a swipe moves the pressed tab", async (t) => {
+  const s = await listen({ worktrees: async () => [working] });
+  t.after(s.close);
+  const html = await (await fetch(`${s.base}/`)).text();
+  assert.match(html, /const phone = matchMedia\("\(max-width: 719\.98px\)"\)/);
+  assert.match(html, /e\.target\.closest\("\.fy-ltab"\)/);
+  assert.match(html, /addEventListener\("scroll"/);
+  assert.equal(html.match(/\bwire\(\);/g)?.length, 2, "on load and after each refresh");
 });
 
 test("?repo= filters the board to one repo, on the page and on refresh", async (t) => {
@@ -219,9 +230,24 @@ test("the page header links the other pages that are running, and none when none
   const s = await listen({ worktrees: async () => [], pages: async (host) => (asked.push(host), [{ name: "Guided review", href: "http://127.0.0.1:18475/" }]) });
   t.after(s.close);
   const html = await (await fetch(`${s.base}/`)).text();
-  assert.match(html, /<a href="http:\/\/127\.0\.0\.1:18475\/">Guided review<\/a>/);
+  assert.match(html, /<a class="fy-tab" href="http:\/\/127\.0\.0\.1:18475\/" data-tab="reviews">/);
+  assert.doesNotMatch(html, /data-tab="handsfree"/);
   assert.deepEqual(asked, [new URL(s.base).host]);
   const alone = await listen({ worktrees: async () => [] });
   t.after(alone.close);
-  assert.doesNotMatch(await (await fetch(`${alone.base}/`)).text(), /18475/);
+  const html2 = await (await fetch(`${alone.base}/`)).text();
+  assert.doesNotMatch(html2, /18475/);
+  assert.match(html2, /data-tab="board"/, "the board's own tab is always there");
+});
+
+test("the page carries the shared tokens, Instrument Sans with a system fallback, and its icons inline", async (t) => {
+  const s = await listen({ worktrees: async () => [] });
+  t.after(s.close);
+  const html = await (await fetch(`${s.base}/`)).text();
+  assert.match(html, /\/\* ui-tokens:start \*\/[\s\S]*--accent: #4b45d6[\s\S]*\/\* ui-tokens:end \*\//);
+  assert.match(html, /href="https:\/\/fonts\.googleapis\.com\/css2\?family=Instrument\+Sans:wght@400\.\.700&display=swap"/);
+  assert.match(html, /--font: "Instrument Sans", ui-sans-serif, system-ui/);
+  assert.doesNotMatch(html, /Geist/);
+  assert.match(html, /<svg[^>]*aria-hidden="true"[^>]*>\s*<!-- Lucide[\s\S]*?<symbol id="i-factory"/);
+  assert.doesNotMatch(html, /<script[^>]+src=|lucide@|unpkg|jsdelivr/, "fetches no icon or script");
 });
