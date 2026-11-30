@@ -8,6 +8,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "n
 import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { otherPages, pageLinks } from "./pages.mjs";
 import { servesLatest } from "./reload.mjs";
 
 const skillReviews = join(dirname(fileURLToPath(import.meta.url)), "reviews");
@@ -23,7 +24,7 @@ function runGh(args, input) {
   });
 }
 
-function index(reviews) {
+function index(reviews, links) {
   const rows = existsSync(reviews)
     ? readdirSync(reviews)
         .filter((name) => name.endsWith(".json"))
@@ -44,7 +45,7 @@ function index(reviews) {
           return `<li><a href="/${slug}.html">${escape(r.pr.title)}</a><br><small>${escape(slug)} · ${escape(kind)}${escape(tier)} · ${r.findings.length} findings (${sev("blocking")} blocking, ${sev("should-fix")} should-fix, ${sev("nit")} nit) · ${new Date(r.mtime).toLocaleString()}</small></li>`;
         })
     : [];
-  return `<!doctype html><meta charset="utf-8"><title>Guided reviews</title><style>:root{color-scheme:light dark}body{font:14px/1.6 system-ui;max-width:760px;margin:16px auto;padding:0 12px}li{margin:10px 0}small{opacity:.6}</style><h1>Guided reviews</h1><ul>${rows.join("") || "<li>No reviews yet.</li>"}</ul>`;
+  return `<!doctype html><meta charset="utf-8"><title>Guided reviews</title><style>:root{color-scheme:light dark}body{font:14px/1.6 system-ui;max-width:760px;margin:16px auto;padding:0 12px}li{margin:10px 0}small{opacity:.6}nav.pages{display:flex;gap:12px;font-size:13px;opacity:.8}</style><h1>Guided reviews</h1>${links.length ? `<nav class="pages">Also running: ${pageLinks(links)}</nav>` : ""}<ul>${rows.join("") || "<li>No reviews yet.</li>"}</ul>`;
 }
 
 // New-side lines of each file in a unified diff, the only lines a review comment can sit on.
@@ -135,7 +136,7 @@ const ownHost = (host = "") => /^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(host) |
 // The tailnet serves the page over HTTPS; this machine over plain http.
 const pageOrigin = (host = "") => `${tailnetName.test(host) ? "https" : "http"}://${host}`;
 
-export function reviewServer({ reviews = skillReviews, gh = runGh } = {}) {
+export function reviewServer({ reviews = skillReviews, gh = runGh, pages = (host) => otherPages("Guided review", host) } = {}) {
   return createServer(async (req, res) => {
     const path = (() => {
       try {
@@ -171,7 +172,7 @@ export function reviewServer({ reviews = skillReviews, gh = runGh } = {}) {
     if (req.method === "GET") {
       try {
         const file = /^\/([\w.-]+\.html)$/.exec(path)?.[1];
-        body = path === "/" ? index(reviews) : file ? readFileSync(join(reviews, file)) : undefined;
+        body = path === "/" ? index(reviews, await pages(req.headers.host).catch(() => [])) : file ? readFileSync(join(reviews, file)) : undefined;
       } catch {}
     }
     if (body === undefined) return void res.writeHead(404).end("not found");

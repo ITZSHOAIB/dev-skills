@@ -101,11 +101,11 @@ const review = {
 // The diff covers src/export.js lines 8-14 on the new side; src/util.js:40 is not in it.
 const compare = { files: [{ filename: "src/export.js", patch: "@@ -8,3 +8,7 @@ function a() {\n line8\n-old9\n+new9\n+new10\n line10\n+new12\n+new13\n line14" }] };
 
-async function listen(gh) {
+async function listen(gh, pages = async () => []) {
   const reviews = mkdtempSync(join(tmpdir(), "guided-review-"));
   writeFileSync(join(reviews, `${review.slug}.json`), JSON.stringify(review));
   writeFileSync(join(reviews, `${review.slug}.html`), "<!doctype html>");
-  const server = reviewServer({ reviews, gh });
+  const server = reviewServer({ reviews, gh, pages });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${server.address().port}`;
   return { base, close: () => new Promise((r) => server.close(r)) };
@@ -236,6 +236,19 @@ test("pages answer only this machine's and the tailnet's names, against DNS rebi
     assert.equal(await raw(s.base, { path: `/${review.slug}.html`, headers: { host } }), 403, host);
   for (const host of [`127.0.0.1:${port}`, `localhost:${port}`, "box.tail1.ts.net:8475"])
     assert.equal(await raw(s.base, { path: `/${review.slug}.html`, headers: { host } }), 200, host);
+});
+
+test("the index links the other pages that are running, and none when none is", async (t) => {
+  const asked = [];
+  const pages = async (host) => (asked.push(host), [{ name: "Factory", href: "http://127.0.0.1:18477/" }]);
+  const s = await listen(stubGh().gh, pages);
+  t.after(s.close);
+  const html = await (await fetch(`${s.base}/`)).text();
+  assert.match(html, /<nav class="pages">Also running: <a href="http:\/\/127\.0\.0\.1:18477\/">Factory<\/a><\/nav>/);
+  assert.deepEqual(asked, [new URL(s.base).host]);
+  const alone = await listen(stubGh().gh);
+  t.after(alone.close);
+  assert.doesNotMatch(await (await fetch(`${alone.base}/`)).text(), /<nav/);
 });
 
 test("Post review is the only non-GET route", async (t) => {
