@@ -11,12 +11,16 @@ const reviews = join(dirname(fileURLToPath(import.meta.url)), "reviews");
 const port = Number(process.argv[2] ?? 8765);
 const escape = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
+// A session started from Orca on Windows often has no Tailscale on PATH, so try its default install too.
+const tailscaleBins = ["tailscale", ...(process.platform === "win32" ? ["C:\\Program Files\\Tailscale\\tailscale.exe"] : [])];
+
 function host() {
-  try {
-    return execFileSync("tailscale", ["ip", "-4"], { encoding: "utf8" }).trim().split(/\r?\n/)[0];
-  } catch {
-    return "127.0.0.1";
+  for (const bin of tailscaleBins) {
+    try {
+      return execFileSync(bin, ["ip", "-4"], { encoding: "utf8", windowsHide: true }).trim().split(/\r?\n/)[0];
+    } catch {}
   }
+  return "127.0.0.1";
 }
 
 function index() {
