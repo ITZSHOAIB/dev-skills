@@ -70,9 +70,10 @@ async function start() {
   console.log(url ?? `${local}/`);
 }
 
-function stop() {
+async function stop() {
   const state = readState();
-  try { if (state?.pid) process.kill(state.pid); } catch {}
+  // A pid saved before a reboot or crash may now be someone else's process: kill it only while Factory answers.
+  if (state?.pid && (await alive())) try { process.kill(state.pid); } catch {}
   try {
     const status = JSON.parse(tailscale(["serve", "status", "--json"]));
     if (portHolder(status, HTTPS_PORT) === local) tailscale(["serve", `--https=${HTTPS_PORT}`, "off"]);
@@ -84,7 +85,7 @@ function stop() {
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const cmd = process.argv[2];
   if (cmd === "start") await start();
-  else if (cmd === "stop") stop();
+  else if (cmd === "stop") await stop();
   else {
     console.error("Usage: node factory.mjs start | stop");
     process.exit(1);
