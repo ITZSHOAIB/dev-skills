@@ -55,8 +55,8 @@ html, body { margin: 0; background: var(--bg); }
 .gr h1 { font-size: var(--t-xl); line-height: 1.25; font-weight: 650; letter-spacing: -.02em; text-wrap: balance; overflow-wrap: anywhere; margin: 0; }
 .gr-strip { display: flex; flex-wrap: wrap; gap: 6px; }
 .gr-strip:empty { display: none; }
-.gr-progress { display: flex; gap: 3px; }
-.gr-progress span { height: 4px; flex: 1; border-radius: 2px; background: var(--bd); }
+.gr-progress { display: flex; gap: 2px; }
+.gr-progress span { height: 3px; flex: 1; border-radius: 2px; background: var(--bd); }
 .gr-progress span.ok { background: var(--ok); } .gr-progress span.x { background: var(--faint); }
 .fy-pill { display: inline-flex; align-items: center; gap: var(--s-1); font-size: var(--t-xs); font-weight: 600; height: 20px; padding: 0 7px; border-radius: var(--r-sm); white-space: nowrap; }
 .fy-pill .ic { width: 12px; height: 12px; }
@@ -89,7 +89,7 @@ ol.gr-list { counter-reset: n; } ol.gr-list li::before { counter-increment: n; c
 .gr pre.shape span { display: block; width: max-content; min-width: 100%; padding: 0 12px; }
 .gr pre.shape .add { color: var(--ok); background: color-mix(in srgb, var(--ok-bg) 60%, transparent); }
 .gr pre.shape .del { color: var(--fail); background: color-mix(in srgb, var(--fail-bg) 60%, transparent); }
-.gr-f { background: var(--surface); border: 1px solid var(--bd); border-radius: var(--r-lg); box-shadow: var(--shadow); min-width: 0; scroll-margin: 68px 0 80px; transition: border-color .15s ease-out; }
+.gr-f { background: var(--surface); border: 1px solid var(--bd); border-radius: var(--r-lg); box-shadow: var(--shadow); min-width: 0; scroll-margin: 112px 0 16px; transition: border-color .15s ease-out; }
 .gr-f[data-s="approve"] { border-color: color-mix(in srgb, var(--ok) 45%, var(--bd)); }
 .gr-f[data-s="dismiss"] .gr-fbody { color: var(--mut); }
 .gr-fbody { padding: 12px 14px; display: grid; gap: 8px; min-width: 0; }
@@ -113,17 +113,29 @@ ol.gr-list { counter-reset: n; } ol.gr-list li::before { counter-increment: n; c
 .gr-decide button[aria-pressed="true"].a { background: var(--ok-bg); color: var(--ok); }
 .gr-decide button[aria-pressed="true"].d { background: var(--surface); color: var(--fg); box-shadow: var(--shadow); }
 .gr-q { background: var(--surface); border: 1px solid var(--bd); border-radius: var(--r-lg); padding: 12px 14px; display: grid; gap: 8px; }
-.gr-bar { position: sticky; bottom: 0; z-index: 2; margin-top: 24px; background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-top: 1px solid var(--bd); }
-.gr-bar .gr-in { padding-top: 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.gr-sum { margin-right: auto; color: var(--mut); font-size: 13px; display: flex; gap: 4px 12px; align-items: center; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
-.gr-sum span { display: inline-flex; gap: 5px; align-items: center; }
-.gr-sum .ic { width: 14px; height: 14px; }
-#saved { color: var(--ok); font-size: var(--t-sm); visibility: hidden; }
+/* The status bar sticks to the top: how far the decisions have got, and the counts on the right. */
+.gr-stat { position: sticky; top: 0; z-index: 2; background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-bottom: 1px solid var(--bd); }
+.fy-top ~ main .gr-stat { top: calc(52px + env(safe-area-inset-top, 0px)); }
+.gr-stat .gr-in { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-top: 8px; padding-bottom: 8px; }
+.gr-done-n { color: var(--mut); font-size: var(--t-sm); font-variant-numeric: tabular-nums; margin-right: auto; display: inline-flex; align-items: center; gap: 10px; }
+.gr-stat .gr-progress { flex-basis: 100%; }
+.gr-sum { display: inline-flex; gap: 4px; align-items: center; font-size: var(--t-sm); font-weight: 500; font-variant-numeric: tabular-nums; }
+.gr-sum > span { display: inline-flex; gap: 4px; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--r-full); background: var(--sunk); color: var(--mut); }
+.gr-sum > span.ok { background: var(--ok-bg); color: var(--ok); }
+.gr-sum .ic { width: 13px; height: 13px; }
+.gr-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#saved { color: var(--ok); visibility: hidden; display: inline-flex; align-items: center; gap: 4px; }
+#saved .ic { width: 13px; height: 13px; }
 #saved.on { visibility: visible; }
-#posted { width: 100%; font-size: var(--t-sm); color: var(--mut); overflow-wrap: anywhere; }
+/* The actions close the page: what is left to do, then Copy prompt and Post review. */
+.gr-finish { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin: 24px 0 40px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--bd); border-radius: var(--r-lg); box-shadow: var(--shadow); }
+.gr-hint { margin: 0 auto 0 0; color: var(--mut); font-size: var(--t-sm); min-width: 0; }
+.gr-acts { display: flex; gap: 8px; }
+#posted { width: 100%; margin: 0; font-size: var(--t-sm); color: var(--mut); overflow-wrap: anywhere; }
 #posted[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .gr-f { transition: none; } }
-/* Below 820px code scrolls inside its card and the action buttons fill the width. */
+/* Below 820px code scrolls inside its card and the action buttons share the width.
+   In the inbox's frame the counts move up into the inbox's back bar, so the status bar steps aside. */
 @media (max-width: 819.98px) {
   .gr-in { padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); }
   .gr-head .gr-in { padding-top: 12px; padding-bottom: 14px; }
@@ -132,8 +144,11 @@ ol.gr-list { counter-reset: n; } ol.gr-list li::before { counter-increment: n; c
   .gr-decide { flex: 1 1 100%; }
   .gr-decide button { flex: 1; height: 40px; }
   .gr-state { margin-left: 0; }
-  .gr-sum { width: 100%; margin-right: 0; }
-  .gr-bar .fy-btn { flex: 1; height: 40px; }
+  .gr-embed .gr-stat { display: none; }
+  .gr-finish { padding: 12px; margin-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .gr-hint { width: 100%; }
+  .gr-acts { width: 100%; }
+  .gr-acts .fy-btn { flex: 1; height: 44px; }
 }
 </style></head><body>
 <!-- sprite -->
@@ -144,6 +159,10 @@ ol.gr-list { counter-reset: n; } ol.gr-list li::before { counter-increment: n; c
   <div class="gr-top"><span class="gr-meta" id="meta"></span><span class="gr-meta" id="links"></span></div>
   <h1 id="title"></h1>
   <div class="gr-strip" id="strip"></div>
+</div></div>
+<div class="gr-stat"><div class="gr-in">
+  <span class="gr-done-n"><span id="decided"></span><span id="saved" aria-hidden="true"><svg class="ic"><use href="#i-check"/></svg>Saved</span></span>
+  <span class="gr-sum" id="count" aria-live="polite"></span>
   <div class="gr-progress" id="progress" aria-hidden="true"></div>
 </div></div>
 <div class="gr-in">
@@ -158,18 +177,20 @@ ol.gr-list { counter-reset: n; } ol.gr-list li::before { counter-increment: n; c
   <section class="gr-sec" id="qwrap"><h2>Questions for you</h2><div class="gr-list" id="questions"></div></section>
   <section class="gr-sec"><h2><label for="overall">Anything else for the implementor?</label></h2><textarea id="overall" placeholder="Optional"></textarea></section>
   <section class="gr-sec"><details id="pwrap"><summary>The prompt <span id="pstate"></span></summary><pre id="prompt"></pre></details></section>
+  <div class="gr-finish">
+    <p class="gr-hint" id="hint"></p>
+    <div class="gr-acts"><button class="fy-btn" id="copy" type="button"></button><button class="fy-btn primary" id="post" type="button" hidden></button></div>
+    <p id="posted" aria-live="polite" hidden></p>
+  </div>
 </div>
-<div class="gr-bar"><div class="gr-in">
-  <span class="gr-sum" id="count" aria-live="polite"></span><span id="saved" aria-hidden="true">Saved</span>
-  <button class="fy-btn" id="copy" type="button"></button><button class="fy-btn primary" id="post" type="button" hidden></button>
-  <p id="posted" aria-live="polite" hidden></p>
-</div></div>
 </main>
 </div>
 <script type="application/json" id="data">__DATA__</script>
 <script>
 const D=JSON.parse(document.getElementById("data").textContent),$=id=>document.getElementById(id);
 const self=D.mode==="self",F=D.findings||[],Q=D.questions||[];
+// In the inbox's frame the inbox shows the counts in its back bar on a phone.
+const framed=parent!==window;if(framed)document.documentElement.classList.add("gr-embed");
 // Decisions are keyed on the review and on each finding's text, not on F1..F6, so they survive a rebuild.
 // The inbox reads the same key to group the review.
 const KEY="guided-review:"+(D.pr.url||D.repo+"#"+D.pr.head);let S={};
@@ -252,13 +273,18 @@ document.addEventListener("keydown",e=>{
 const label=(btn,icon,text)=>btn.replaceChildren(ic(icon),text);
 function build(){
   const ok=F.filter(f=>S.f[fkey(f)].d==="approve"),und=F.filter(f=>!S.f[fkey(f)].d).length,no=F.length-ok.length-und;
-  $("count").replaceChildren(iconText("check",`${ok.length} approved`),iconText("x",`${no} dismissed`),iconText("circle-dashed",`${und} left`));
+  const n=(icon,num,word,cls)=>{const s=iconText(icon,String(num),el("span","gr-sr",` ${word}`));if(cls)s.className=cls;s.title=`${num} ${word}`;return s};
+  $("count").replaceChildren(n("check",ok.length,"approved",ok.length?"ok":""),n("x",no,"dismissed"),n("circle-dashed",und,"left"));
+  $("decided").textContent=F.length?`${F.length-und} of ${F.length} decided`:"No findings";
+  if(framed)parent.postMessage({type:"gr-count",ok:ok.length,no,und},"/");
   $("progress").replaceChildren(...F.map(f=>el("span",{approve:"ok",dismiss:"x"}[S.f[fkey(f)].d]||"")));
   $("pstate").textContent=und?`(${und} undecided are left out)`:"";
   const qa=Q.filter(q=>(S.q[q.text]||"").trim()),note=S.overall.trim(),P=[];
   $("copy").disabled=false;
   // Post review needs every finding decided and one approved; it posts a /fix review the implementor's ship run picks up.
   $("post").disabled=!!und||!ok.length||!served||(S.posted&&S.posted.sha===D.pr.sha);
+  $("hint").textContent=und?`${und} finding${und>1?"s":""} still to decide. Undecided ones stay out of the prompt.`
+    :ok.length?`All decided. ${ok.length} finding${ok.length>1?"s go":" goes"} to the implementor.`:F.length?"All dismissed. Nothing to fix.":"No findings in this review.";
   if(!ok.length&&!qa.length&&!note){
     if(und){P.push(`${und} finding${und>1?"s are":" is"} still undecided. Approve or dismiss each one first.`);$("copy").disabled=true}
     else P.push(self?`Round ${D.round||1} of guided-review on ${D.pr.head}: every finding dismissed. Report the final state.`:`Review of ${D.pr.title} (branch ${D.pr.head}): no changes requested.`);

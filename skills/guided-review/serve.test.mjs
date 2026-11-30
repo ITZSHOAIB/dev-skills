@@ -292,13 +292,18 @@ test("a review renders from its JSON under the header, and alone inside the inbo
   assert.equal((await fetch(`${s.base}/nobody-pr-1.html`)).status, 404);
 });
 
-test("the review page has a two-way toggle per finding, a progress bar, and a sticky action bar", () => {
+test("the review page has a two-way toggle per finding, counts in a sticky top bar, and the actions at the end", () => {
   const html = readFileSync(join(skill, "template.html"), "utf8");
   assert.match(html, /\.gr-decide button\[aria-pressed="true"\]\.a/);
-  assert.match(html, /<div class="gr-progress" id="progress" aria-hidden="true">/);
-  assert.match(html, /\.gr-bar \{ position: sticky; bottom: 0;/);
+  assert.match(html, /<div class="gr-stat">[\s\S]*?id="count"[\s\S]*?<div class="gr-progress" id="progress" aria-hidden="true">/);
+  assert.match(html, /\.gr-stat \{ position: sticky; top: 0;/);
+  assert.doesNotMatch(html, /position: sticky; bottom/, "nothing sticks to the bottom");
+  assert.match(html, /<div class="gr-finish">[\s\S]*?id="copy"[\s\S]*?id="post"/);
   const phone = /@media \(max-width: 819\.98px\) \{([^@]*)\n\}/.exec(html)?.[1] ?? "";
-  assert.match(phone, /\.gr-bar \.fy-btn \{ flex: 1;/, "action buttons fill the width");
+  assert.match(phone, /\.gr-acts \.fy-btn \{ flex: 1;/, "action buttons share the width");
+  assert.match(phone, /\.gr-embed \.gr-stat \{ display: none; \}/, "in the inbox the counts move to its back bar");
+  const inbox = readFileSync(join(skill, "inbox.html"), "utf8");
+  assert.match(inbox, /<div class="gr-dbar"><a class="gr-back"[\s\S]*?<span class="gr-dsum" id="dcount"/);
   assert.match(phone, /\.gr-decide button \{ flex: 1;/);
   assert.match(html, /\.gr pre\.shape \{ white-space: pre;/, "code scrolls inside its card");
 });

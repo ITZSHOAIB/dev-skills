@@ -100,23 +100,33 @@
   main { flex: 1; padding: 8px max(16px, env(safe-area-inset-right, 0px)) 24px max(16px, env(safe-area-inset-left, 0px)); }
   .view { animation: rise .5s var(--out) both; }
 
-  /* Orb: flat indigo. A ring pulses while you talk; it swells a little with the agent's voice. */
-  .hf-orb { --lvl: 0; position: relative; flex: none; border-radius: 50%; display: grid; place-items: center;
-    background: var(--accent-soft); color: var(--accent); transform: scale(calc(1 + var(--lvl) * .14)); transition: background-color .2s, color .2s; }
-  .hf-orb::before, .hf-orb::after { content: ""; position: absolute; border-radius: 50%; pointer-events: none; }
-  .hf-orb::before { inset: -10px; border: 1.5px solid var(--accent-line); }
-  .hf-orb::after { inset: -22px; border: 6px solid transparent; }
-  .hf-orb svg { width: 34%; height: 34%; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-  .hf-orb .o-mic { display: none; }
-  body:is([data-state="speaking"], [data-state="preparing"], [data-state="turn"], [data-state="listening"], [data-state="sending"], [data-state="sent"]) .hf-orb { background: var(--accent); color: var(--accent-fg); }
-  body:is([data-state="turn"], [data-state="listening"]) .hf-orb .o-mic { display: block; }
-  body:is([data-state="turn"], [data-state="listening"]) .hf-orb .o-voice { display: none; }
-  body[data-state="listening"] .hf-orb::after { border-color: var(--accent-soft); animation: ring 2.2s ease-out infinite; }
-  body[data-state="offline"] .hf-orb { background: var(--sunk); color: var(--mut); }
-  body[data-state="offline"] .hf-orb::before { border-color: var(--bd); }
-  .hf-orb-xl { width: 132px; height: 132px; margin: 22px 0; }
-  .hf-orb-l { width: 112px; height: 112px; margin: 22px 0; }
-  .hf-orb-m { width: 84px; height: 84px; margin: 18px auto 8px; }
+  /* Orb: the agent's presence, the same glass sphere as before the shared look */
+  .orb { --orb-a: #4b45d6; --orb-b: #6d5efc; --orb-c: #a294ff; position: relative; border-radius: 50%; overflow: hidden; flex: none; isolation: isolate;
+    box-shadow: 0 18px 50px -16px color-mix(in srgb, var(--orb-a) 70%, transparent); animation: breathe 5s ease-in-out infinite; }
+  .orb::before { content: ""; position: absolute; inset: -20%;
+    background: conic-gradient(from 0deg, var(--orb-a), var(--orb-b), var(--orb-c), var(--orb-b), var(--orb-a));
+    filter: blur(6px); animation: turn 14s linear infinite; }
+  .orb::after { content: ""; position: absolute; inset: 0; border-radius: 50%;
+    background: radial-gradient(circle at 32% 28%, rgb(255 255 255 / .75), transparent 42%),
+      radial-gradient(circle at 70% 80%, rgb(0 0 0 / .12), transparent 55%); }
+  .orb-xs { width: 20px; height: 20px; box-shadow: none; }
+  body[data-state="speaking"] .orb { animation: talkpulse 1.1s ease-in-out infinite; }
+  body[data-state="speaking"] .orb::before { animation-duration: 3s; }
+  body[data-state="preparing"] .orb::before { animation-duration: 5s; }
+  body[data-state="listening"] .orb { --orb-a: #5a4ff0; --orb-b: #8a6cf7; --orb-c: #c39bff; }
+  body[data-state="offline"] .orb { filter: grayscale(1); opacity: .6; }
+  /* The large orb is drawn on a canvas; the canvas includes room for its glow, so margins give that room back. */
+  .orb-live { display: grid; place-items: center; pointer-events: none; }
+  .orb-live > * { grid-area: 1 / 1; }
+  .orb-live canvas { width: 100%; height: 100%; }
+  .orb-live svg { width: 19%; height: 19%; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+    filter: drop-shadow(0 1px 2px rgb(10 8 40 / .35)); transition: opacity .2s; }
+  .orb-live .o-mic { opacity: 0; }
+  body:is([data-state="turn"], [data-state="listening"]) .orb-live .o-mic { opacity: 1; }
+  body:is([data-state="turn"], [data-state="listening"]) .orb-live .o-voice { opacity: 0; }
+  .orb-live-xl { width: 236px; height: 236px; margin: -52px 0; }
+  .orb-live-l { width: 200px; height: 200px; margin: -44px 0; }
+  .orb-live-m { width: 160px; height: 160px; margin: -16px auto -34px; }
 
   /* Welcome */
   .welcome, .waiting { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 3vh; }
@@ -277,7 +287,6 @@
 
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
-    .hf-orb { transform: none; }
     body[data-state="sending"] .talk .t-spin, .btn[aria-busy="true"] .ic, .pill .p-spin svg { animation: turn 1.6s linear infinite !important; }
   }
   .pill .p-spin svg { animation: turn .8s linear infinite; }
@@ -290,7 +299,7 @@
 <div class="app">
   <div class="hf-main">
   <div class="hf-bar">
-    <h1><svg class="ic" aria-hidden="true"><use href="#i-audio-lines"/></svg>Hands-free</h1>
+    <h1><span class="orb orb-xs" aria-hidden="true"></span>Hands-free</h1>
     <div id="status" class="pill" data-kind="idle" role="status">
       <span class="p-dot" aria-hidden="true"><i></i></span>
       <span class="p-spin" aria-hidden="true"><svg><use href="#i-loader-circle"/></svg></span>
@@ -303,7 +312,7 @@
 
   <main>
     <section id="welcome" class="view welcome">
-      <div class="hf-orb hf-orb-xl" aria-hidden="true"><svg class="o-voice"><use href="#i-audio-lines"/></svg><svg class="o-mic"><use href="#i-mic"/></svg></div>
+      <div class="orb-live orb-live-xl" aria-hidden="true"><canvas></canvas><svg class="o-voice"><use href="#i-audio-lines"/></svg><svg class="o-mic"><use href="#i-mic"/></svg></div>
       <h2>Hands-free grill</h2>
       <p class="lede">Your agent asks its questions out loud. Answer by voice, from anywhere in the room.</p>
       <ul class="tips">
@@ -317,14 +326,14 @@
     </section>
 
     <section id="waiting" class="view waiting" hidden>
-      <div class="hf-orb hf-orb-l" aria-hidden="true"><svg class="o-voice"><use href="#i-audio-lines"/></svg><svg class="o-mic"><use href="#i-mic"/></svg></div>
+      <div class="orb-live orb-live-l" aria-hidden="true"><canvas></canvas><svg class="o-voice"><use href="#i-audio-lines"/></svg><svg class="o-mic"><use href="#i-mic"/></svg></div>
       <h2>Waiting for your agent</h2>
       <p class="lede">The next question will play out loud.</p>
       <p id="lastSay" class="say-card" hidden></p>
     </section>
 
     <section id="ask" class="view" hidden>
-      <div class="hf-orb hf-orb-m" aria-hidden="true"><svg class="o-voice"><use href="#i-audio-lines"/></svg><svg class="o-mic"><use href="#i-mic"/></svg></div>
+      <div class="orb-live orb-live-m" aria-hidden="true"><canvas></canvas><svg class="o-voice"><use href="#i-audio-lines"/></svg><svg class="o-mic"><use href="#i-mic"/></svg></div>
       <article class="qcard">
         <h2 class="eyebrow"><span><svg class="ic" aria-hidden="true"><use href="#i-message-circle-question"/></svg><span id="qNum">Question</span></span></h2>
         <div class="placeholder" aria-hidden="true"><i></i><i></i></div>
@@ -462,11 +471,16 @@ function speak(text, then) {
   next();
 }
 
-// Orb: it swells with the agent's real voice (captured from the audio element, so playback is untouched);
-// while you talk it follows recognition events, so the mic stays with recognition. Still under reduced motion.
+// Orb: a glass sphere with colours swirling inside and an edge that ripples.
+// It swells with the agent's real voice (captured from the audio element, so playback
+// is untouched); while you talk it follows recognition events, so the mic stays with recognition.
+const ORB = { idle: ["#4b45d6", "#6d5efc", "#a294ff"], preparing: ["#4b45d6", "#7b6dff", "#b3a8ff"],
+  listening: ["#5a4ff0", "#8a6cf7", "#c39bff"], offline: ["#7d7d86", "#9a9aa3", "#bdbdc4"] };
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const rgba = (c, a = 1) => `rgba(${c.map(Math.round).join(",")},${a})`;
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
-const orbs = [...document.querySelectorAll(".hf-orb")];
-let orbLevel = 0, orbKick = 0;
+const orbs = [...document.querySelectorAll(".orb-live canvas")].map((c) => ({ c, g: c.getContext("2d") }));
+let orbCols = ORB.idle.map(hex), orbLevel = 0, orbKick = 0, orbSpin = 0, orbLast = performance.now();
 let voiceMeter = null; // { source, analyser } for the clip playing now
 const wave = new Uint8Array(1024);
 
@@ -495,15 +509,66 @@ function orbTarget(t) {
     return .2 + .18 * Math.abs(Math.sin(t * 7) * Math.sin(t * 3.1)); // the phone's voice: a speech-like rhythm
   }
   if (s === "listening") return .12 + .06 * Math.sin(t * 4) + orbKick * .5;
-  if (s === "preparing" || s === "connecting" || s === "sending") return .04 + .03 * Math.sin(t * 3);
+  if (s === "preparing" || s === "connecting" || s === "sending") return .12 + .08 * Math.sin(t * 3);
   return 0;
 }
 
+function drawOrb({ c, g }, t, amp, r) {
+  const size = c.clientWidth;
+  if (!size) return; // hidden view
+  const dpr = Math.min(devicePixelRatio || 1, 2), px = Math.round(size * dpr);
+  if (c.width !== px) { c.width = c.height = px; }
+  g.setTransform(px / 220, 0, 0, px / 220, 0, 0); // draw in a 220-unit box
+  g.clearRect(0, 0, 220, 220);
+  const halo = g.createRadialGradient(110, 110, r * .6, 110, 110, r * 1.6);
+  halo.addColorStop(0, rgba(orbCols[0], .35 + orbLevel * .4)); halo.addColorStop(1, rgba(orbCols[0], 0));
+  g.fillStyle = halo; g.beginPath(); g.arc(110, 110, r * 1.6, 0, 7); g.fill();
+  g.save();
+  g.beginPath();
+  for (let i = 0; i <= 96; i++) {
+    const a = (i / 96) * Math.PI * 2;
+    const k = Math.sin(a * 3 + t * 1.7) * .5 + Math.sin(a * 5 - t * 2.3) * .3 + Math.sin(a * 2 + t * .9) * .4;
+    const x = 110 + Math.cos(a) * (r + k * amp), y = 110 + Math.sin(a) * (r + k * amp);
+    i ? g.lineTo(x, y) : g.moveTo(x, y);
+  }
+  g.closePath(); g.clip();
+  g.fillStyle = rgba(orbCols[0]); g.fillRect(0, 0, 220, 220);
+  g.globalCompositeOperation = "screen";
+  for (let i = 0; i < 5; i++) {
+    const a = orbSpin * (i % 2 ? 1 : -1.3) + i * 1.9, d = r * (.35 + .25 * Math.sin(t * .7 + i));
+    const x = 110 + Math.cos(a) * d, y = 110 + Math.sin(a) * d, br = r * (.75 + .2 * Math.sin(t + i * 2));
+    const col = orbCols[(i + 1) % 3], gr = g.createRadialGradient(x, y, 0, x, y, br);
+    gr.addColorStop(0, rgba(col, .6)); gr.addColorStop(1, rgba(col, 0));
+    g.fillStyle = gr; g.fillRect(0, 0, 220, 220);
+  }
+  g.globalCompositeOperation = "source-over";
+  const R = r + amp;
+  const shade = g.createRadialGradient(110 - R * .3, 110 - R * .35, R * .2, 110, 110, R * 1.05);
+  shade.addColorStop(0, "rgba(10,8,40,0)"); shade.addColorStop(.65, "rgba(10,8,40,0)"); shade.addColorStop(1, "rgba(10,8,40,.38)");
+  g.fillStyle = shade; g.fillRect(0, 0, 220, 220);
+  const hl = g.createRadialGradient(110 - R * .35, 110 - R * .45, 0, 110 - R * .35, 110 - R * .45, R * .9);
+  hl.addColorStop(0, "rgba(255,255,255,.55)"); hl.addColorStop(.5, "rgba(255,255,255,.08)"); hl.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = hl; g.fillRect(0, 0, 220, 220);
+  const rim = g.createRadialGradient(110, 110, R * .75, 110, 110, R);
+  rim.addColorStop(0, "rgba(255,255,255,0)"); rim.addColorStop(1, "rgba(255,255,255,.22)");
+  g.fillStyle = rim; g.fillRect(0, 0, 220, 220);
+  g.restore();
+}
+
 function orbFrame(now) {
-  const target = calm.matches ? 0 : orbTarget(now / 1000);
+  const slow = calm.matches ? .35 : 1;
+  const dt = Math.min(.05, (now - orbLast) / 1000) * slow;
+  orbLast = now;
+  const t = (now / 1000) * slow, s = state();
+  const target = orbTarget(t) * (calm.matches ? .4 : 1);
   orbLevel += (target - orbLevel) * (target > orbLevel ? .35 : .08); // quick attack, slow release
   orbKick *= .93;
-  for (const o of orbs) if (o.offsetParent) o.style.setProperty("--lvl", orbLevel.toFixed(3));
+  const want = (ORB[s] || ORB.idle).map(hex);
+  orbCols = orbCols.map((c, i) => c.map((v, j) => v + (want[i][j] - v) * .06));
+  orbSpin += dt * (.35 + orbLevel * 2.4 + (s === "preparing" ? 1.2 : 0));
+  const r = 62 * (1 + orbLevel * .2 + (s === "speaking" || s === "listening" ? 0 : .02 * Math.sin(t * 1.3)));
+  const amp = 2 + orbLevel * 11 + (s === "preparing" ? 3 : 0);
+  for (const o of orbs) drawOrb(o, t, amp, r);
   requestAnimationFrame(orbFrame);
 }
 requestAnimationFrame(orbFrame);

@@ -56,7 +56,7 @@ test("the page carries the shared header, styles and icons, with Hands-free as t
   for (const hole of ["<!-- header -->", "<!-- sprite -->", "/* shared-styles */"]) assert.ok(!html.includes(hole), `${hole} is left in the page`);
   assert.match(html, /<header class="fy-top"[\s\S]*?<a [^>]*href="\/" aria-current="page"[^>]*>[\s\S]*?Hands-free/);
   for (const [, id] of html.matchAll(/href="#(i-[a-z-]+)"/g)) assert.ok(html.includes(`<symbol id="${id}"`), `${id} is in the sprite`);
-  assert.ok(!html.includes("<canvas"), "the orb is flat now, not drawn");
+  assert.equal(html.match(/<div class="orb-live[^"]*"[^>]*><canvas>/g)?.length, 3, "each view has the drawn orb with its icon");
 });
 
 test("without the token, / is a landing page in the same look, not the app", async (t) => {

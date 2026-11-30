@@ -79,7 +79,14 @@ body { overflow: hidden; }
 .gr-done[open] .chev-d { transform: rotate(90deg); }
 .gr-empty { padding: 24px 14px; color: var(--mut); font-size: 13px; display: grid; gap: 6px; }
 .gr-detail { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding-right: env(safe-area-inset-right, 0px); }
-.gr-back { display: none; align-items: center; gap: 4px; color: var(--mut); font-size: 13px; font-weight: 500; padding: 10px 12px; text-decoration: none; border-bottom: 1px solid var(--bd); background: var(--surface); }
+/* On a phone the open review gets a bar: back to the list on the left, the review's counts on the right. */
+.gr-dbar { display: none; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding-right: 12px; border-bottom: 1px solid var(--bd); background: var(--surface); }
+.gr-back { display: flex; align-items: center; gap: 4px; align-self: stretch; color: var(--mut); font-size: 13px; font-weight: 500; padding: 0 12px; text-decoration: none; }
+.gr-dsum { display: inline-flex; gap: 4px; align-items: center; font-size: var(--t-sm); font-weight: 500; font-variant-numeric: tabular-nums; }
+.gr-dsum > span { display: inline-flex; gap: 4px; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--r-full); background: var(--sunk); color: var(--mut); }
+.gr-dsum > span.ok { background: var(--ok-bg); color: var(--ok); }
+.gr-dsum .ic { width: 13px; height: 13px; }
+.gr-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .gr-back:hover { color: var(--fg); }
 .gr-detail iframe { flex: 1; width: 100%; border: 0; background: var(--bg); min-height: 0; }
 .gr-detail iframe[hidden] { display: none; }
@@ -96,7 +103,7 @@ body { overflow: hidden; }
   .gr-item { padding: 10px; }
   .gr-item[aria-current="true"] { background: transparent; }
   .gr-item .chev { display: block; }
-  .gr-back { display: flex; }
+  .gr-dbar { display: flex; }
   .gr-lhead { padding-left: 12px; padding-right: 12px; }
 }
 </style></head><body>
@@ -112,7 +119,7 @@ body { overflow: hidden; }
     <div id="groups"></div>
   </section>
   <section class="gr-detail" aria-label="Open review">
-    <a class="gr-back" href="#" id="back"><svg class="ic" aria-hidden="true"><use href="#i-chevron-left"/></svg>Reviews</a>
+    <div class="gr-dbar"><a class="gr-back" href="#" id="back"><svg class="ic" aria-hidden="true"><use href="#i-chevron-left"/></svg>Reviews</a><span class="gr-dsum" id="dcount" aria-live="polite"></span></div>
     <div class="gr-pick" id="pick"><svg class="ic" aria-hidden="true"><use href="#i-git-pull-request"/></svg><span>Pick a review from the list.</span></div>
     <iframe id="frame" title="Review" hidden></iframe>
   </section>
@@ -177,13 +184,20 @@ function show(){
   open=r?r.slug:null;
   inbox.dataset.pane=r?"detail":"list";
   $("pick").hidden=!!r;frame.hidden=!r;
-  if(r){const src=`/${encodeURIComponent(r.slug)}.html?embed=1`;if(frame.getAttribute("src")!==src)frame.src=src;frame.title=r.title;frame.dataset.mtime=r.mtime;document.title=r.title+" · Reviews"}
+  if(r){const src=`/${encodeURIComponent(r.slug)}.html?embed=1`;if(frame.getAttribute("src")!==src){frame.src=src;$("dcount").replaceChildren()}frame.title=r.title;frame.dataset.mtime=r.mtime;document.title=r.title+" · Reviews"}
   else{frame.removeAttribute("src");document.title="Reviews"}
   document.querySelectorAll(".gr-item").forEach(a=>a.setAttribute("aria-current",String(a.getAttribute("href")==="#"+open)));
 }
 $("repos").addEventListener("click",e=>{const b=e.target.closest("[data-repo]");if(!b)return;repo=b.dataset.repo;try{localStorage.setItem("guided-review:repo",repo)}catch{}render()});
 $("back").addEventListener("click",e=>{e.preventDefault();history.pushState(null,"",location.pathname);show();document.querySelector(".gr-item")?.focus()});
 addEventListener("hashchange",show);
+// The open review sends its counts each time a choice changes.
+addEventListener("message",e=>{
+  if(e.source!==frame.contentWindow||e.data?.type!=="gr-count")return;
+  const n=(icon,num,word,cls="")=>`<span class="${cls}" title="${num} ${word}">${ic(icon)}${num}<span class="gr-sr"> ${word}</span></span>`;
+  const{ok,no,und}=e.data;
+  $("dcount").innerHTML=n("check",+ok,"approved",ok?"ok":"")+n("x",+no,"dismissed")+n("circle-dashed",+und,"left");
+});
 wide.addEventListener("change",show);
 // A choice made in the open review saves to this browser's storage, which tells this page to regroup.
 addEventListener("storage",e=>{if(!e.key||e.key.startsWith("guided-review:"))render()});
