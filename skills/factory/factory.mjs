@@ -7,20 +7,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { tailscale } from "./tailscale.mjs";
+import { portHolder, tailscale } from "./tailscale.mjs";
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const home = process.env.FACTORY_HOME || path.join(os.homedir(), ".factory");
 const stateFile = path.join(home, "server.json"); // { pid, url }: only what stop needs, never board data
 const PORT = 18477; // local
-const HTTPS_PORT = 8477; // tailnet; hands-free has 8470
+const HTTPS_PORT = 8477; // tailnet; hands-free has 8470, guided-review 8475
 const local = `http://127.0.0.1:${PORT}`;
-
-// What `tailscale serve` already proxies an HTTPS port to, from `tailscale serve status --json`.
-export function portHolder(status, port) {
-  const key = Object.keys(status?.Web ?? {}).find((k) => k.endsWith(`:${port}`));
-  return key ? status.Web[key].Handlers?.["/"]?.Proxy ?? null : null;
-}
 
 async function alive() {
   try {

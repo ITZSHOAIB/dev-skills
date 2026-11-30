@@ -6,7 +6,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { portHolder } from "./factory.mjs";
+import { portHolder } from "./tailscale.mjs";
 
 const factory = path.join(path.dirname(fileURLToPath(import.meta.url)), "factory.mjs");
 const portInUse = () => new Promise((resolve) => {
