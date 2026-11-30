@@ -1,0 +1,530 @@
+<title>Factory One Look</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one neutral, dense base shared by three pages. Indigo marks "you can act here"; the status palette carries state.
+   The app frame is a size container, so every layout responds to its own width (real phone or the Phone switch). */
+:root {
+  --bg: #f7f7f8; --surface: #ffffff; --sunk: #f0f0f2; --hover: #f4f4f6; --fg: #17171c; --mut: #63636e; --faint: #8a8a95; --bd: #e3e3e8; --bd-strong: #d0d0d7;
+  --accent: #4b45d6; --accent-fg: #ffffff; --accent-soft: #ecebfc; --accent-line: #c9c6f5;
+  --wait: #9a5a00; --wait-bg: #fcf0d6;
+  --ok: #157a3d; --ok-bg: #ddf3e5;
+  --fail: #b42323; --fail-bg: #fce4e4;
+  --idle: #5f5f6b; --idle-bg: #eeeef1;
+  --shadow: 0 1px 2px rgb(20 20 30 / .05);
+  --font: "Instrument Sans", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+  --r-sm: 4px; --r: 6px; --r-lg: 8px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0c0c0f; --surface: #141418; --sunk: #1a1a1f; --hover: #1d1d23; --fg: #ededf0; --mut: #a2a2ad; --faint: #7c7c88; --bd: #26262d; --bd-strong: #34343c;
+  --accent: #9893ff; --accent-fg: #0c0c0f; --accent-soft: #1f1d3c; --accent-line: #3b3778;
+  --wait: #f2b84b; --wait-bg: #33260b; --ok: #5ccf88; --ok-bg: #0f2a1a;
+  --fail: #f47c7c; --fail-bg: #361515; --idle: #a2a2ad; --idle-bg: #222228;
+  --shadow: 0 1px 2px rgb(0 0 0 / .4); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0c0c0f; --surface: #141418; --sunk: #1a1a1f; --hover: #1d1d23; --fg: #ededf0; --mut: #a2a2ad; --faint: #7c7c88; --bd: #26262d; --bd-strong: #34343c;
+  --accent: #9893ff; --accent-fg: #0c0c0f; --accent-soft: #1f1d3c; --accent-line: #3b3778;
+  --wait: #f2b84b; --wait-bg: #33260b; --ok: #5ccf88; --ok-bg: #0f2a1a;
+  --fail: #f47c7c; --fail-bg: #361515; --idle: #a2a2ad; --idle-bg: #222228;
+  --shadow: 0 1px 2px rgb(0 0 0 / .4); color-scheme: dark }
+
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--fg); font: 14px/1.45 var(--font); -webkit-font-smoothing: antialiased }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg) }
+button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; padding: 0 }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-sm) }
+.mono { font-family: var(--mono); font-size: 12px; letter-spacing: -.01em }
+.num { font-variant-numeric: tabular-nums }
+i[data-lucide], svg.lucide { width: 16px; height: 16px; flex: none; display: inline-block; vertical-align: -3px }
+.ico-sm svg.lucide, .ico-sm i[data-lucide] { width: 14px; height: 14px }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
+
+/* ---------- mock controls (not part of the design) ---------- */
+.mockbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding-block: 12px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); color: var(--mut); font-size: 13px }
+.mockbar .label { display: inline-flex; gap: 6px; align-items: center; margin-right: auto }
+.mockbar .label b { color: var(--fg); font-weight: 600 }
+.seg { display: inline-flex; padding: 2px; gap: 2px; background: var(--sunk); border-radius: var(--r) }
+.seg button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: var(--r-sm); font-size: 12.5px; color: var(--mut); font-weight: 500 }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--fg); box-shadow: var(--shadow) }
+
+.stage { padding-block: 4px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)) }
+.frame { container: app / inline-size; margin-inline: auto; max-width: 1200px; border: 1px solid var(--bd); border-radius: 12px; overflow: clip; background: var(--bg); transition: max-width .25s ease }
+.stage.phone .frame { max-width: 390px }
+@media (max-width: 480px) { .stage { padding-left: 0; padding-right: 0 } .frame { border-inline: 0; border-radius: 0 } }
+
+/* ---------- shared header ---------- */
+.top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 4px 20px; padding: 0 16px; height: 52px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--bd) }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 650; letter-spacing: -.015em; white-space: nowrap }
+.brand .mark { width: 24px; height: 24px; border-radius: 6px; background: var(--accent); color: var(--accent-fg); display: grid; place-items: center }
+.brand .mark svg.lucide { width: 14px; height: 14px }
+.nav { display: flex; gap: 2px; align-self: stretch; min-width: 0 }
+.nav button { display: flex; align-items: center; gap: 7px; padding: 0 10px; color: var(--mut); font-weight: 500; position: relative; white-space: nowrap }
+.nav button:hover { color: var(--fg) }
+.nav button[aria-current="page"] { color: var(--fg) }
+.nav button[aria-current="page"]::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--accent) }
+.count { font-size: 11px; font-weight: 600; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: inline-grid; place-items: center; background: var(--wait-bg); color: var(--wait) }
+.top .host { margin-left: auto; display: flex; align-items: center; gap: 6px; color: var(--faint); font-size: 12px; white-space: nowrap }
+.top .host .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok) }
+@container app (max-width: 720px) {
+  .top { padding: 0 8px 0 12px; gap: 8px }
+  .brand .name, .top .host { display: none }
+  .nav { flex: 1; justify-content: space-around }
+  .nav button { padding: 0 8px; font-size: 13px }
+}
+
+/* ---------- shared pieces ---------- */
+.pill { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; height: 20px; padding: 0 7px; border-radius: var(--r-sm); white-space: nowrap }
+.pill svg.lucide { width: 12px; height: 12px }
+.wait { color: var(--wait); background: var(--wait-bg) }
+.ok { color: var(--ok); background: var(--ok-bg) }
+.fail { color: var(--fail); background: var(--fail-bg) }
+.idle { color: var(--idle); background: var(--idle-bg) }
+.act { color: var(--accent); background: var(--accent-soft) }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--bd-strong);
+  background: var(--surface); border-radius: var(--r); font-weight: 500; font-size: 13px; box-shadow: var(--shadow); white-space: nowrap }
+.btn:hover { background: var(--hover) }
+.btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent) }
+.btn.primary:hover { background: color-mix(in srgb, var(--accent) 88%, var(--fg)) }
+.btn.ghost { border-color: transparent; box-shadow: none; color: var(--mut) }
+.btn.ghost:hover { color: var(--fg) }
+.btn.sm { height: 26px; padding: 0 9px; font-size: 12.5px }
+.eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--faint); font-weight: 600 }
+h1 { font-size: 19px; line-height: 1.25; margin: 0; letter-spacing: -.02em; font-weight: 650; text-wrap: balance }
+h2 { font-size: 13px; margin: 0; font-weight: 600; display: flex; align-items: center; gap: 7px }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--mut); font-size: 12px }
+.meta > span { display: inline-flex; align-items: center; gap: 5px }
+.meta svg.lucide { width: 13px; height: 13px; color: var(--faint) }
+
+/* ---------- board ---------- */
+.board { padding: 20px; display: grid; gap: 18px }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--surface); border: 1px solid var(--bd); border-radius: var(--r-lg) }
+.stat { padding: 12px 16px; display: grid; gap: 2px; border-left: 1px solid var(--bd); min-width: 0 }
+.stat:first-child { border-left: 0 }
+.stat b { font-size: 22px; font-weight: 600; letter-spacing: -.02em; line-height: 1.1 }
+.stat span { color: var(--mut); font-size: 12.5px; display: flex; gap: 6px; align-items: center }
+.stat.hot b { color: var(--wait) }
+.lanes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-items: start }
+.lane { display: grid; gap: 8px; min-width: 0 }
+.lane > header { display: flex; justify-content: space-between; align-items: center; padding: 0 2px 4px; border-bottom: 1px solid var(--bd) }
+.lane > header .n { color: var(--faint); font-size: 12px }
+.lane-wait h2 svg.lucide { color: var(--wait) } .lane-review h2 svg.lucide { color: var(--accent) }
+.lane-work h2 svg.lucide { color: var(--mut) } .lane-done h2 svg.lucide { color: var(--ok) }
+.card { background: var(--surface); border: 1px solid var(--bd); border-radius: var(--r-lg); padding: 12px; display: grid; gap: 8px; min-width: 0; box-shadow: var(--shadow) }
+a.card, button.card { text-align: left; color: inherit; text-decoration: none; transition: border-color .15s }
+button.card:hover { border-color: var(--bd-strong) }
+.card .t { font-weight: 550; overflow-wrap: anywhere; line-height: 1.35 }
+.card .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center }
+.card.callout { background: var(--accent-soft); border-color: var(--accent-line) }
+.card.callout .t { color: var(--fg) }
+.more { display: flex; justify-content: space-between; align-items: center; color: var(--mut); font-size: 12.5px; padding: 2px 2px 0 }
+@container app (max-width: 1040px) { .lanes { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+@container app (max-width: 720px) {
+  .board { padding: 14px 12px; gap: 14px }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .stat:nth-child(3) { border-left: 0 } .stat:nth-child(n+3) { border-top: 1px solid var(--bd) }
+  .lanes { grid-template-columns: 1fr; gap: 18px }
+}
+
+/* ---------- reviews ---------- */
+.inbox { display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: 680px }
+.list { border-right: 1px solid var(--bd); background: var(--surface); display: flex; flex-direction: column; min-width: 0 }
+.list-head { padding: 14px 12px 10px; display: grid; gap: 10px; border-bottom: 1px solid var(--bd) }
+.list-head .ttl { display: flex; justify-content: space-between; align-items: center }
+.filters { display: flex; gap: 4px; flex-wrap: wrap }
+.chip { height: 26px; padding: 0 10px; border-radius: 13px; font-size: 12.5px; color: var(--mut); border: 1px solid var(--bd); font-weight: 500 }
+.chip:hover { color: var(--fg) }
+.chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg) }
+.group { padding: 14px 14px 4px; display: flex; gap: 6px; align-items: center }
+.group .n { margin-left: auto; color: var(--faint); font-size: 12px }
+.group svg.lucide { width: 13px; height: 13px }
+.g-wait svg.lucide { color: var(--wait) } .g-post svg.lucide { color: var(--accent) } .g-fix svg.lucide { color: var(--mut) } .g-ok svg.lucide { color: var(--ok) }
+.item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 8px 10px; margin: 0 4px; text-align: left; border-radius: var(--r) }
+.item:hover { background: var(--hover) }
+.item[aria-current="true"] { background: var(--accent-soft) }
+.item .t { font-weight: 550; font-size: 13px; overflow-wrap: anywhere; grid-column: 1 }
+.item .meta { grid-column: 1 }
+.item .chev { grid-column: 2; grid-row: 1 / 3; align-self: center; color: var(--faint); display: none }
+.done-row { padding: 6px 14px 14px; color: var(--mut); font-size: 12.5px }
+
+.detail { display: flex; flex-direction: column; min-width: 0 }
+.back { display: none; align-items: center; gap: 4px; color: var(--mut); font-size: 13px; font-weight: 500; padding: 10px 12px 0 }
+.dhead { padding: 18px 20px 16px; display: grid; gap: 10px; border-bottom: 1px solid var(--bd); background: var(--surface) }
+.dhead .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between }
+.verdict { display: flex; gap: 10px; background: var(--sunk); border-radius: var(--r); padding: 10px 12px; max-width: 74ch; font-size: 13.5px }
+.verdict svg.lucide { color: var(--mut); margin-top: 2px }
+.progress { display: flex; gap: 3px }
+.progress span { height: 4px; flex: 1; border-radius: 2px; background: var(--bd) }
+.progress span.on-ok { background: var(--ok) } .progress span.on-x { background: var(--faint) }
+.findings { padding: 16px 20px 20px; display: grid; gap: 10px; flex: 1; align-content: start }
+.finding { background: var(--surface); border: 1px solid var(--bd); border-radius: var(--r-lg); min-width: 0; box-shadow: var(--shadow); transition: border-color .15s }
+.finding .body { padding: 12px 14px; display: grid; gap: 8px; min-width: 0 }
+.finding .head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
+.finding .t { font-weight: 600 }
+.finding .loc { display: inline-flex; gap: 5px; align-items: center; color: var(--mut) }
+.finding .loc svg.lucide { width: 13px; height: 13px; color: var(--faint) }
+.finding p { margin: 0; max-width: 72ch }
+.finding pre { margin: 0; background: var(--sunk); border-radius: var(--r); padding: 8px 0; overflow-x: auto; font: 12px/1.6 var(--mono) }
+.finding pre span { display: block; padding: 0 12px; white-space: pre }
+.finding pre .add { color: var(--ok); background: color-mix(in srgb, var(--ok-bg) 60%, transparent) }
+.finding pre .del { color: var(--fail); background: color-mix(in srgb, var(--fail-bg) 60%, transparent) }
+.finding footer { border-top: 1px solid var(--bd); padding: 8px 14px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
+.finding footer .state { margin-left: auto; font-size: 12px; color: var(--faint); display: inline-flex; gap: 5px; align-items: center }
+.decide { display: inline-flex; padding: 2px; gap: 2px; background: var(--sunk); border-radius: var(--r) }
+.decide button { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: var(--r-sm); font-size: 12.5px; font-weight: 500; color: var(--mut) }
+.decide button:hover { color: var(--fg) }
+.decide button[aria-pressed="true"][data-a="approved"] { background: var(--ok-bg); color: var(--ok) }
+.decide button[aria-pressed="true"][data-a="dismissed"] { background: var(--surface); color: var(--fg); box-shadow: var(--shadow) }
+.finding[data-s="approved"] { border-color: color-mix(in srgb, var(--ok) 45%, var(--bd)) }
+.finding[data-s="dismissed"] .body { opacity: .5 }
+.actionbar { position: sticky; bottom: 0; background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(8px); border-top: 1px solid var(--bd);
+  padding: 10px 20px calc(10px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
+.actionbar .sum { color: var(--mut); font-size: 13px; margin-right: auto; display: flex; gap: 12px; align-items: center }
+.actionbar .sum span { display: inline-flex; gap: 5px; align-items: center }
+.toast { font-size: 12.5px; color: var(--ok); display: inline-flex; gap: 5px; align-items: center }
+@container app (max-width: 820px) {
+  .inbox { grid-template-columns: 1fr; min-height: 0 }
+  .list { border-right: 0 }
+  .inbox[data-pane="list"] .detail, .inbox[data-pane="detail"] .list { display: none }
+  .item .chev { display: block }
+  .item { padding: 10px; }
+  .item[aria-current="true"] { background: transparent }
+  .back { display: inline-flex }
+  .dhead { padding: 10px 14px 14px }
+  .findings { padding: 12px }
+  .actionbar { padding-inline: 12px }
+  .actionbar .sum { width: 100%; margin-right: 0 }
+  .actionbar .btn { flex: 1 }
+}
+
+/* ---------- hands-free ---------- */
+.hf { display: grid; grid-template-columns: minmax(0, 1fr) 320px; min-height: 680px }
+.hf-main { display: flex; flex-direction: column; align-items: center; gap: 28px; padding: 40px 20px }
+.orbwrap { display: grid; justify-items: center; gap: 12px }
+.orb { width: 112px; height: 112px; border-radius: 50%; background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; position: relative }
+.orb svg.lucide { width: 34px; height: 34px; stroke-width: 1.75 }
+.orb::before, .orb::after { content: ""; position: absolute; inset: -10px; border-radius: 50%; border: 1.5px solid var(--accent-line) }
+.orb::after { inset: -22px; border-color: var(--accent-soft); border-width: 6px }
+.orb[aria-pressed="true"]::after { animation: ring 2.2s ease-out infinite }
+.orb[aria-pressed="false"] { background: var(--sunk); color: var(--mut) }
+.orb[aria-pressed="false"]::before { border-color: var(--bd) } .orb[aria-pressed="false"]::after { border-color: transparent }
+@keyframes ring { 0% { transform: scale(.9); opacity: 1 } 100% { transform: scale(1.12); opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { .orb[aria-pressed="true"]::after { animation: none } .frame { transition: none } }
+.orbwrap .hint { color: var(--mut); font-size: 13px; display: inline-flex; gap: 6px; align-items: center }
+.qcard { width: 100%; max-width: 640px; background: var(--surface); border: 1px solid var(--bd); border-radius: var(--r-lg); box-shadow: var(--shadow); overflow: hidden }
+.qcard .qbody { padding: 16px 18px; display: grid; gap: 12px }
+.qcard .q { font-size: 18px; line-height: 1.3; font-weight: 650; letter-spacing: -.015em; text-wrap: balance; margin: 0 }
+.qcard ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; color: var(--mut) }
+.choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
+.choice { border: 1px solid var(--bd-strong); background: var(--surface); border-radius: var(--r-lg); padding: 10px 12px; text-align: left; display: grid; gap: 2px; min-width: 0 }
+.choice:hover { background: var(--hover) }
+.choice .c { font-weight: 600; display: flex; gap: 6px; align-items: center }
+.choice small { color: var(--mut); font-size: 12.5px }
+.choice.rec { border-color: var(--accent); background: var(--accent-soft) }
+.choice.rec .tag { margin-left: auto; font-size: 11px; color: var(--accent); font-weight: 600 }
+.qcard .alt { border-top: 1px solid var(--bd); padding: 10px 18px; display: flex; gap: 8px; align-items: center; color: var(--mut); font-size: 13px; flex-wrap: wrap }
+.hf-side { border-left: 1px solid var(--bd); background: var(--surface); padding: 18px; display: grid; gap: 14px; align-content: start; min-width: 0 }
+.turns { display: grid; gap: 12px }
+.turn { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 2px 8px; font-size: 13px }
+.turn .av { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--sunk); color: var(--mut) }
+.turn .av svg.lucide { width: 13px; height: 13px }
+.turn.me .av { background: var(--accent-soft); color: var(--accent) }
+.turn .who { font-size: 12px; font-weight: 600 }
+.turn .who time { color: var(--faint); font-weight: 400; margin-left: 6px }
+.turn p { margin: 0; grid-column: 2 }
+.queue { display: grid; border: 1px solid var(--bd); border-radius: var(--r-lg) }
+.queue > div { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; align-items: center; padding: 9px 12px; border-top: 1px solid var(--bd) }
+.queue > div:first-child { border-top: 0 }
+@container app (max-width: 820px) {
+  .hf { grid-template-columns: 1fr; min-height: 0 }
+  .hf-main { padding: 32px 12px 24px; gap: 26px }
+  .hf-side { border-left: 0; border-top: 1px solid var(--bd); padding: 16px 12px }
+}
+@container app (max-width: 520px) { .choices { grid-template-columns: 1fr } .qcard .q { font-size: 17px } }
+
+.note { max-width: 1200px; margin: 0 auto 12px; color: var(--mut); font-size: 13px; transition: max-width .25s ease }
+.note span { display: block; max-width: 80ch }
+.stage.phone .note { max-width: 390px }
+@media (max-width: 480px) { .note { padding-inline: 16px } }
+</style>
+
+<div class="mockbar" role="group" aria-label="Mock-up controls">
+  <span class="label"><i data-lucide="flask-conical"></i><b>Mock-up</b> with sample data</span>
+  <span class="seg" role="group" aria-label="Theme">
+    <button id="th-auto" aria-pressed="true" data-th=""><i data-lucide="monitor"></i>System</button>
+    <button id="th-light" aria-pressed="false" data-th="light"><i data-lucide="sun"></i>Light</button>
+    <button id="th-dark" aria-pressed="false" data-th="dark"><i data-lucide="moon"></i>Dark</button>
+  </span>
+  <span class="seg" role="group" aria-label="Width">
+    <button id="w-desk" aria-pressed="true" data-w=""><i data-lucide="laptop"></i>Desktop</button>
+    <button id="w-phone" aria-pressed="false" data-w="phone"><i data-lucide="smartphone"></i>Phone</button>
+  </span>
+</div>
+
+<div class="stage" id="stage">
+  <p class="note"><span id="note"></span></p>
+  <div class="frame">
+    <header class="top">
+      <div class="brand"><span class="mark"><i data-lucide="factory"></i></span><span class="name">Factory</span></div>
+      <nav class="nav" aria-label="Factory pages">
+        <button data-view="factory" aria-current="page"><i data-lucide="layout-dashboard"></i>Board</button>
+        <button data-view="reviews"><i data-lucide="git-pull-request"></i>Reviews<span class="count num" aria-label="3 need you">3</span></button>
+        <button data-view="hands"><i data-lucide="audio-lines"></i>Hands-free<span class="count num" aria-label="1 question">1</span></button>
+      </nav>
+      <span class="host mono"><span class="dot" aria-hidden="true"></span>mama-ka-pc</span>
+    </header>
+
+    <!-- ===== Board ===== -->
+    <section data-page="factory" class="board" aria-label="Board">
+      <div class="stats num">
+        <div class="stat hot"><b>2</b><span><i data-lucide="hand"></i>Wait on you</span></div>
+        <div class="stat"><b>3</b><span><i data-lucide="eye"></i>Ready for review</span></div>
+        <div class="stat"><b>2</b><span><i data-lucide="hammer"></i>Working</span></div>
+        <div class="stat"><b>4</b><span><i data-lucide="git-merge"></i>Merged this week</span></div>
+      </div>
+      <div class="lanes">
+        <div class="lane lane-wait">
+          <header><h2><i data-lucide="hand"></i>Waiting on you</h2><span class="n num">2</span></header>
+          <button class="card" data-go="hands">
+            <span class="t">Keep the old CSV column order?</span>
+            <span class="meta"><span><i data-lucide="git-branch"></i><span class="mono">plico#271</span></span><span><i data-lucide="clock"></i>4 min</span></span>
+            <span class="row"><span class="pill wait"><i data-lucide="message-circle-question"></i>Question</span></span>
+          </button>
+          <div class="card callout">
+            <span class="t">Shape slice 4 of dev-skills#22</span>
+            <span class="meta"><span><i data-lucide="list-checks"></i>3 of 5 slices merged</span><span>Inbox for reviews</span></span>
+            <span class="row"><button class="btn sm primary"><i data-lucide="copy"></i>Copy /shape</button></span>
+          </div>
+        </div>
+        <div class="lane lane-review">
+          <header><h2><i data-lucide="eye"></i>Ready for review</h2><span class="n num">3</span></header>
+          <button class="card" data-go="reviews">
+            <span class="t">Import bank statements from PDF</span>
+            <span class="meta"><span><i data-lucide="git-pull-request"></i><span class="mono">plico#268</span></span><span class="num">+412 −38</span></span>
+            <span class="row"><span class="pill fail"><i data-lucide="circle-alert"></i>2 must-fix</span><span class="pill ok"><i data-lucide="check"></i>Checks</span></span>
+          </button>
+          <button class="card" data-go="reviews">
+            <span class="t">One look across factory pages</span>
+            <span class="meta"><span><i data-lucide="git-pull-request"></i><span class="mono">dev-skills#25</span></span><span class="num">+286 −201</span></span>
+            <span class="row"><span class="pill ok"><i data-lucide="check-check"></i>No findings</span><span class="pill ok"><i data-lucide="check"></i>Checks</span></span>
+          </button>
+          <button class="card" data-go="reviews">
+            <span class="t">Retry failed webhook deliveries</span>
+            <span class="meta"><span><i data-lucide="git-pull-request"></i><span class="mono">plico#265</span></span><span class="num">+97 −12</span></span>
+            <span class="row"><span class="pill fail"><i data-lucide="x"></i>Checks fail</span></span>
+          </button>
+        </div>
+        <div class="lane lane-work">
+          <header><h2><i data-lucide="hammer"></i>Working</h2><span class="n num">2</span></header>
+          <div class="card">
+            <span class="t">Split budget by category</span>
+            <span class="meta"><span><i data-lucide="git-branch"></i><span class="mono">plico#271</span></span><span><i data-lucide="activity"></i>active 2 min ago</span></span>
+            <span class="row"><span class="pill act"><i data-lucide="loader-circle"></i>Building</span></span>
+          </div>
+          <div class="card">
+            <span class="t">Fix 2 review items</span>
+            <span class="meta"><span><i data-lucide="wrench"></i><span class="mono">plico#262 fix</span></span><span><i data-lucide="clock"></i>quiet 74 min</span></span>
+            <span class="row"><span class="pill act"><i data-lucide="loader-circle"></i>Fixing</span><span class="pill fail"><i data-lucide="hourglass"></i>Stale</span></span>
+          </div>
+        </div>
+        <div class="lane lane-done">
+          <header><h2><i data-lucide="circle-check"></i>Done</h2><span class="n num">4</span></header>
+          <div class="card">
+            <span class="t">Reserve ports, start servers reliably</span>
+            <span class="meta"><span><i data-lucide="git-merge"></i><span class="mono">dev-skills#24</span></span><span>Nov 29</span></span>
+            <span class="row"><span class="pill ok">Merged</span><span class="pill idle"><i data-lucide="folder-git-2"></i>Worktree left</span></span>
+          </div>
+          <div class="card">
+            <span class="t">Launcher follows the real path</span>
+            <span class="meta"><span><i data-lucide="git-merge"></i><span class="mono">dev-skills#23</span></span><span>Nov 29</span></span>
+            <span class="row"><span class="pill ok">Merged</span></span>
+          </div>
+          <div class="more"><span>2 more this week</span><button class="btn sm"><i data-lucide="archive"></i>Tidy up</button></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Reviews ===== -->
+    <section data-page="reviews" hidden aria-label="Reviews">
+      <div class="inbox" id="inbox" data-pane="list">
+        <div class="list">
+          <div class="list-head">
+            <div class="ttl"><h2><i data-lucide="inbox"></i>Reviews</h2><button class="btn ghost sm" aria-label="Filter"><i data-lucide="list-filter"></i></button></div>
+            <div class="filters" role="group" aria-label="Repo">
+              <button class="chip" aria-pressed="true">All</button>
+              <button class="chip" aria-pressed="false">plico</button>
+              <button class="chip" aria-pressed="false">dev-skills</button>
+            </div>
+          </div>
+          <div class="group g-wait"><i data-lucide="hand"></i><span class="eyebrow">Needs you</span><span class="n num">2</span></div>
+          <button class="item" aria-current="true"><span class="t">Import bank statements from PDF</span><span class="meta"><span class="mono">plico#268</span><span>5 findings</span></span><i class="chev" data-lucide="chevron-right"></i></button>
+          <button class="item" aria-current="false"><span class="t">One look across factory pages</span><span class="meta"><span class="mono">dev-skills#25</span><span>1 finding</span></span><i class="chev" data-lucide="chevron-right"></i></button>
+          <div class="group g-wait"><i data-lucide="rotate-ccw"></i><span class="eyebrow">Re-review ready</span><span class="n num">1</span></div>
+          <button class="item" aria-current="false"><span class="t">Factory card for stale workers</span><span class="meta"><span class="mono">dev-skills#21</span><span>round 2 · 2 fixed</span></span><i class="chev" data-lucide="chevron-right"></i></button>
+          <div class="group g-post"><i data-lucide="send"></i><span class="eyebrow">Ready to post</span><span class="n num">1</span></div>
+          <button class="item" aria-current="false"><span class="t">Retry failed webhook deliveries</span><span class="meta"><span class="mono">plico#265</span><span>3 approved</span></span><i class="chev" data-lucide="chevron-right"></i></button>
+          <div class="group g-fix"><i data-lucide="wrench"></i><span class="eyebrow">Fixing</span><span class="n num">1</span></div>
+          <button class="item" aria-current="false"><span class="t">CSV export keeps currency</span><span class="meta"><span class="mono">plico#262</span><span>worker running</span></span><i class="chev" data-lucide="chevron-right"></i></button>
+          <div class="group g-ok"><i data-lucide="circle-check"></i><span class="eyebrow">Done</span><span class="n num">6</span></div>
+          <div class="done-row">Posted and merged reviews from the last 7 days.</div>
+        </div>
+
+        <div class="detail">
+          <button class="back" id="back"><i data-lucide="chevron-left"></i>Reviews</button>
+          <div class="dhead">
+            <div class="bar">
+              <span class="meta"><span><i data-lucide="git-pull-request"></i><span class="mono">ITZSHOAIB/plico#268</span></span><span><i data-lucide="git-branch"></i><span class="mono">feat/268-pdf-import</span></span></span>
+              <span class="row" style="display:flex;gap:6px"><span class="pill ok"><i data-lucide="check"></i>Checks</span><a class="btn ghost sm" href="https://github.com/ITZSHOAIB/plico" aria-label="Open on GitHub"><i data-lucide="external-link"></i></a></span>
+            </div>
+            <h1>Import bank statements from PDF</h1>
+            <span class="meta"><span><i data-lucide="file-diff"></i><span class="num">+412 −38 in 9 files</span></span><span><i data-lucide="repeat"></i>Round 1</span></span>
+            <div class="verdict"><i data-lucide="file-text"></i><span>Works for the three sample banks. Two must-fix items: the parser trusts the page count from the file, and a failed import leaves a half-written batch.</span></div>
+            <div class="progress" id="progress" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+          </div>
+          <div class="findings">
+            <article class="finding" data-s="open">
+              <div class="body">
+                <div class="head"><span class="pill fail"><i data-lucide="circle-alert"></i>Must fix</span><span class="t">Page count comes from the file</span></div>
+                <span class="loc mono"><i data-lucide="file-code"></i>src/import/pdf.ts:58</span>
+                <p>A PDF that claims 10,000 pages makes the loop allocate before reading anything. Use the page count the parser found.</p>
+<pre><span class="del">- for (let i = 0; i &lt; doc.header.pages; i++) {</span><span class="add">+ for (let i = 0; i &lt; doc.numPages; i++) {</span></pre>
+              </div>
+              <footer><span class="decide" role="group" aria-label="Decision"><button data-a="approved" aria-pressed="false"><i data-lucide="check"></i>Approve</button><button data-a="dismissed" aria-pressed="false"><i data-lucide="x"></i>Dismiss</button></span><span class="state">Not decided</span></footer>
+            </article>
+            <article class="finding" data-s="open">
+              <div class="body">
+                <div class="head"><span class="pill fail"><i data-lucide="circle-alert"></i>Must fix</span><span class="t">A failed import leaves a partial batch</span></div>
+                <span class="loc mono"><i data-lucide="file-code"></i>src/import/save.ts:31</span>
+                <p>Rows are inserted one by one outside a transaction. Wrap the batch so a parse error rolls it back.</p>
+              </div>
+              <footer><span class="decide" role="group" aria-label="Decision"><button data-a="approved" aria-pressed="false"><i data-lucide="check"></i>Approve</button><button data-a="dismissed" aria-pressed="false"><i data-lucide="x"></i>Dismiss</button></span><span class="state">Not decided</span></footer>
+            </article>
+            <article class="finding" data-s="open">
+              <div class="body">
+                <div class="head"><span class="pill wait"><i data-lucide="triangle-alert"></i>Should fix</span><span class="t">No test for an empty statement</span></div>
+                <span class="loc mono"><i data-lucide="file-code"></i>src/import/pdf.test.ts</span>
+                <p>An empty statement shows "Imported 0 rows" as a success. Add a test and show it as a warning.</p>
+              </div>
+              <footer><span class="decide" role="group" aria-label="Decision"><button data-a="approved" aria-pressed="false"><i data-lucide="check"></i>Approve</button><button data-a="dismissed" aria-pressed="false"><i data-lucide="x"></i>Dismiss</button></span><span class="state">Not decided</span></footer>
+            </article>
+            <article class="finding" data-s="open">
+              <div class="body">
+                <div class="head"><span class="pill idle"><i data-lucide="info"></i>Note</span><span class="t">Date parsing assumes DD/MM</span></div>
+                <span class="loc mono"><i data-lucide="file-code"></i>src/import/dates.ts:12</span>
+                <p>Fine for the sample banks. A one-line comment keeps the next bank format from surprising anyone.</p>
+              </div>
+              <footer><span class="decide" role="group" aria-label="Decision"><button data-a="approved" aria-pressed="false"><i data-lucide="check"></i>Approve</button><button data-a="dismissed" aria-pressed="false"><i data-lucide="x"></i>Dismiss</button></span><span class="state">Not decided</span></footer>
+            </article>
+          </div>
+          <div class="actionbar">
+            <span class="sum num" id="sum"></span>
+            <span class="toast" id="toast" role="status"></span>
+            <button class="btn" id="copy"><i data-lucide="copy"></i>Copy prompt</button>
+            <button class="btn primary" id="post"><i data-lucide="send"></i>Post review</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Hands-free ===== -->
+    <section data-page="hands" hidden aria-label="Hands-free">
+      <div class="hf">
+        <div class="hf-main">
+          <div class="orbwrap">
+            <button class="orb" id="orb" aria-pressed="true" aria-label="Listening. Tap to pause."><i data-lucide="mic"></i></button>
+            <span class="hint" id="orbhint">Listening. Tap to pause.</span>
+          </div>
+          <article class="qcard">
+            <div class="qbody">
+              <span class="meta"><span class="pill wait"><i data-lucide="message-circle-question"></i>Question</span><span><i data-lucide="git-branch"></i><span class="mono">plico#271</span></span><span>Split budget by category</span><span><i data-lucide="clock"></i>4 min</span></span>
+              <p class="q">Keep the old CSV column order, or put Category second?</p>
+              <ul>
+                <li>Two users load the CSV into a spreadsheet with fixed columns.</li>
+                <li>Category second reads better but breaks those sheets.</li>
+              </ul>
+              <div class="choices">
+                <button class="choice rec"><span class="c"><i data-lucide="columns-3"></i>Keep the old order<span class="tag">Recommended</span></span><small>Category goes last.</small></button>
+                <button class="choice"><span class="c"><i data-lucide="arrow-left-right"></i>Category second</span><small>Note it in the changelog.</small></button>
+              </div>
+            </div>
+            <div class="alt"><i data-lucide="mic"></i>Or say your own answer.<button class="btn ghost sm" style="margin-left:auto"><i data-lucide="keyboard"></i>Type instead</button></div>
+          </article>
+        </div>
+        <aside class="hf-side">
+          <span class="eyebrow">This conversation</span>
+          <div class="turns">
+            <div class="turn"><span class="av"><i data-lucide="bot"></i></span><span class="who">Foreman<time>10:42</time></span><p>plico#268 is ready for review with 2 must-fix items.</p></div>
+            <div class="turn me"><span class="av"><i data-lucide="user"></i></span><span class="who">You<time>10:43</time></span><p>I'll review it later. What's next?</p></div>
+            <div class="turn"><span class="av"><i data-lucide="bot"></i></span><span class="who">Foreman<time>10:43</time></span><p>One question from plico#271 about CSV columns.</p></div>
+          </div>
+          <span class="eyebrow">Also waiting</span>
+          <div class="queue">
+            <div><span>dev-skills#22 slice 4 to shape</span><span class="pill wait"><i data-lucide="hand"></i>You</span></div>
+            <div><span>plico#265 checks fail</span><span class="pill fail"><i data-lucide="x"></i>Failing</span></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script>
+const icons = () => { try { lucide.createIcons({ attrs: { 'stroke-width': 1.75, 'aria-hidden': 'true' } }) } catch (e) {} };
+icons();
+const root = document.documentElement, stage = document.getElementById('stage');
+const notes = {
+  factory: 'Board: what waits on you comes first. Indigo marks the one card you can act on; red Stale flags a worker quiet for 60+ minutes.',
+  reviews: 'Reviews: one inbox for every open review. On a phone the list opens first and a review slides in with a back link; the post bar stays at the bottom.',
+  hands: 'Hands-free: same header and palette. The orb is flat indigo with a ring while listening, and the answer choices are big enough to tap.'
+};
+function show(v) {
+  document.querySelectorAll('[data-page]').forEach(s => s.hidden = s.dataset.page !== v);
+  document.querySelectorAll('.nav button').forEach(b => b.dataset.view === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  document.getElementById('note').textContent = notes[v];
+  try { localStorage.setItem('ol-view', v) } catch (e) {}
+}
+document.querySelectorAll('.nav button').forEach(b => b.onclick = () => show(b.dataset.view));
+document.querySelectorAll('[data-go]').forEach(c => c.onclick = () => show(c.dataset.go));
+let start = 'factory'; try { start = localStorage.getItem('ol-view') || start } catch (e) {}
+if (['factory', 'reviews', 'hands'].includes(location.hash.slice(1))) start = location.hash.slice(1);
+show(start);
+
+function seg(sel, fn) { document.querySelectorAll(sel).forEach(b => b.addEventListener('click', () => {
+  b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); fn(b) })) }
+seg('[data-th]', b => b.dataset.th ? root.setAttribute('data-theme', b.dataset.th) : root.removeAttribute('data-theme'));
+seg('[data-w]', b => stage.classList.toggle('phone', !!b.dataset.w));
+seg('.filters .chip', () => {});
+
+const inbox = document.getElementById('inbox');
+document.querySelectorAll('.item').forEach(i => i.onclick = () => {
+  document.querySelectorAll('.item').forEach(x => x.setAttribute('aria-current', x === i)); inbox.dataset.pane = 'detail' });
+document.getElementById('back').onclick = () => inbox.dataset.pane = 'list';
+
+const fs = [...document.querySelectorAll('.finding')], toast = document.getElementById('toast'), bars = [...document.querySelectorAll('#progress span')];
+function count() {
+  const a = fs.filter(f => f.dataset.s === 'approved').length, d = fs.filter(f => f.dataset.s === 'dismissed').length;
+  document.getElementById('sum').innerHTML = `<span><i data-lucide="check"></i>${a} approved</span><span><i data-lucide="x"></i>${d} dismissed</span><span><i data-lucide="circle-dashed"></i>${fs.length - a - d} left</span>`;
+  fs.forEach((f, k) => bars[k].className = f.dataset.s === 'approved' ? 'on-ok' : f.dataset.s === 'dismissed' ? 'on-x' : '');
+  icons();
+}
+fs.forEach(f => f.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
+  f.dataset.s = f.dataset.s === b.dataset.a ? 'open' : b.dataset.a;
+  f.querySelectorAll('[data-a]').forEach(x => x.setAttribute('aria-pressed', x.dataset.a === f.dataset.s));
+  f.querySelector('.state').textContent = { open: 'Not decided', approved: 'Goes in the review', dismissed: 'Left out' }[f.dataset.s];
+  count();
+}));
+count();
+const say = (t) => { toast.innerHTML = `<i data-lucide="check"></i>${t}`; icons() };
+document.getElementById('copy').onclick = () => say('Prompt copied');
+document.getElementById('post').onclick = () => say('Would post a /fix review');
+
+const orb = document.getElementById('orb'), hint = document.getElementById('orbhint');
+orb.onclick = () => { const on = orb.getAttribute('aria-pressed') !== 'true'; orb.setAttribute('aria-pressed', on);
+  const t = on ? 'Listening. Tap to pause.' : 'Paused. Tap to talk.'; hint.textContent = t; orb.setAttribute('aria-label', t);
+  orb.innerHTML = `<i data-lucide="${on ? 'mic' : 'mic-off'}"></i>`; icons() };
+</script>
