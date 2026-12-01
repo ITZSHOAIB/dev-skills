@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 // Hands-free sessions, on demand. An agent runs these; nothing runs until `start`.
-//   node live.mjs start                      start the server, print the phone link
+//   node live.mjs start [--url <https url> | --url tailscale]
+//                                            start the server, print the phone link. --url names an HTTPS address
+//                                            the human set up to forward to this machine's port 18470 (a tunnel,
+//                                            a proxy), kept for later sessions; `tailscale` goes back to the tailnet
 //   node live.mjs ask "<question>" [--title "<short title>"] [--option "<choice>"]...
 //                     [--rec "<recommendation, or a choice's number>"] [--from "<task>"]
 //                                            wait for the answer and print it, or
@@ -14,6 +17,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { tailscale } from "./tailscale.mjs";
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 // Everything a session writes lives outside the skill folder, so updates never wipe it.
@@ -48,13 +52,14 @@ async function alive(state) {
   }
 }
 
+// The phone reaches the page over HTTPS: the tailnet, or an address the human gave. Without either, the agent asks.
+const NO_ADDRESS = "NO_PHONE_ADDRESS: the phone can't reach this machine";
 function tailnetHost() {
   try {
-    const s = JSON.parse(execFileSync("tailscale", ["status", "--json"], { encoding: "utf8" }));
-    return s.Self.DNSName.replace(/\.$/, "");
+    return JSON.parse(tailscale(["status", "--json"])).Self.DNSName.replace(/\.$/, "");
   } catch {
-    console.error("Hands-free needs Tailscale running, with MagicDNS and HTTPS certificates on. Ask in chat instead.");
-    process.exit(1);
+    console.log(`${NO_ADDRESS}: Tailscale isn't running, and no --url was given.`);
+    process.exit(2);
   }
 }
 
@@ -95,23 +100,41 @@ if (cmd === "start") {
     console.log(state.url);
     process.exit(0);
   }
-  const host = tailnetHost();
-  ensureWebPush();
   const keep = fs.existsSync(keepFile) ? JSON.parse(fs.readFileSync(keepFile, "utf8")) : {};
-  if (!keep.token) {
-    keep.token = crypto.randomBytes(12).toString("hex");
-    fs.writeFileSync(keepFile, JSON.stringify(keep, null, 2));
+  const url = flag("--url");
+  if (url === "tailscale") delete keep.url;
+  else if (url !== undefined) {
+    if (!/^https:\/\/[^/?#]+\/?$/.test(url)) {
+      console.error("--url takes an https:// address with no path, such as https://phone.example.com");
+      process.exit(1);
+    }
+    keep.url = url.replace(/\/$/, "");
   }
+  const origin = keep.url ?? `https://${tailnetHost()}:${HTTPS_PORT}`;
+  ensureWebPush();
+  keep.token ??= crypto.randomBytes(12).toString("hex");
+  fs.writeFileSync(keepFile, JSON.stringify(keep, null, 2));
   state = {
     port: 18470,
     token: keep.token,
     agentKey: crypto.randomBytes(16).toString("hex"),
+    tailnet: !keep.url,
   };
-  state.url = `https://${host}:${HTTPS_PORT}/?t=${state.token}`;
+  state.url = `${origin}/?t=${state.token}`;
   fs.writeFileSync(stateFile, JSON.stringify(state, null, 2));
   fs.writeFileSync(transcript, `# Hands-free session, ${new Date().toISOString()}\n\n`);
   spawn(process.execPath, [path.join(dir, "server.mjs")], { detached: true, stdio: "ignore", windowsHide: true }).unref();
-  execFileSync("tailscale", ["serve", "--bg", `--https=${HTTPS_PORT}`, `http://127.0.0.1:${state.port}`], { stdio: "ignore" });
+  if (state.tailnet) {
+    try {
+      tailscale(["serve", "--bg", `--https=${HTTPS_PORT}`, `http://127.0.0.1:${state.port}`]);
+    } catch {
+      for (let i = 0; i < 20 && !(await alive(state)); i++) await new Promise((r) => setTimeout(r, 150));
+      try { await call(state, "POST", "/quit"); } catch {}
+      fs.rmSync(stateFile, { force: true });
+      console.log(`${NO_ADDRESS}: \`tailscale serve\` failed (MagicDNS and HTTPS certificates must be on), and no --url was given.`);
+      process.exit(2);
+    }
+  }
   for (let i = 0; i < 20 && !(await alive(state)); i++) await new Promise((r) => setTimeout(r, 150));
   // The voice takes a few seconds to load; a question asked before then is read in the phone's voice.
   for (let i = 0; i < 120 && !(await call(state, "GET", "/voice").catch(() => ({}))).ready; i++) await new Promise((r) => setTimeout(r, 500));
@@ -140,10 +163,10 @@ if (cmd === "start") {
     console.log(`Left running: another session still has a question waiting. Transcript: ${transcript}`);
     process.exit(0);
   }
-  try { execFileSync("tailscale", ["serve", `--https=${HTTPS_PORT}`, "off"], { stdio: "ignore" }); } catch {}
+  if (state.tailnet !== false) try { tailscale(["serve", `--https=${HTTPS_PORT}`, "off"]); } catch {}
   fs.rmSync(stateFile, { force: true });
   console.log(transcript);
 } else {
-  console.error("Usage: node live.mjs start | ask <question> [--title <text>] [--option <text>]... [--rec <text or number>] [--from <task>] | wait <id> | say <text> | stop");
+  console.error("Usage: node live.mjs start [--url <https url> | --url tailscale] | ask <question> [--title <text>] [--option <text>]... [--rec <text or number>] [--from <task>] | wait <id> | say <text> | stop");
   process.exit(1);
 }

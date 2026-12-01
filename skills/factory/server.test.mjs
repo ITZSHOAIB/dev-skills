@@ -7,7 +7,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { cached, factoryServer, readEpics, reviewBase, withTimes } from "./server.mjs";
+import { factoryServer, reviewBase, reviewFinder, withTimes } from "./server.mjs";
 
 const skill = path.dirname(fileURLToPath(import.meta.url));
 // The first line the server prints, or "" when it exits or stays silent.
@@ -36,7 +36,7 @@ test("server.mjs starts when run through a link to its folder", async (t) => {
 
 test("factory.mjs run through a link prints its usage", async () => {
   const stderr = await new Promise((resolve) => execFile(process.execPath, [path.join(linked(), "factory.mjs")], (err, out, e) => resolve(e)));
-  assert.match(stderr, /Usage: node factory\.mjs start \| stop/);
+  assert.match(stderr, /Usage: node factory\.mjs start \[--board <url> \| --board none\] \| stop/);
 });
 
 // A server started before a git pull must not keep serving the old code.
@@ -69,7 +69,7 @@ async function listen(sources) {
 
 const working = { repo: "app", displayName: "app-12", branch: "feat/12-x", agents: [{ state: "working", prompt: "/ship #12", lastAssistantMessage: "Building." }] };
 
-test("GET / serves the kanban with its four columns and the project link", async (t) => {
+test("GET / serves the kanban with its four columns", async (t) => {
   const s = await listen({ worktrees: async () => [working] });
   t.after(s.close);
   const res = await fetch(`${s.base}/`);
@@ -78,7 +78,6 @@ test("GET / serves the kanban with its four columns and the project link", async
   const html = await res.text();
   for (const h of ["Waiting on you", "Ready for review", "Working", "Done, tidy up"]) assert.match(html, new RegExp(`<h2[^>]*>[\\s\\S]{0,80}${h}`));
   assert.match(html, /<dialog[^>]*class="fy-sheet"/);
-  assert.match(html, /href="https:\/\/github.com\/users\/ITZSHOAIB\/projects\/1"/);
   assert.match(html, /\/ship #12/);
 });
 
@@ -175,41 +174,30 @@ test("unknown paths are 404", async (t) => {
   assert.equal((await fetch(`${s.base}/nope`)).status, 404);
 });
 
-test("the epics source searches the signed-in user's repos, once for epics and once for PRs, and reads as empty without gh", async () => {
-  const calls = [];
-  const gh = async (...args) => {
-    calls.push(args.slice(0, 2).join(" ") + (args.includes("--owner") ? ` ${args[args.indexOf("--owner") + 1]}` : ""));
-    return args[0] === "api" ? { login: "someone" } : args[1] === "issues" ? [{ number: 5 }] : [{ number: 9 }];
-  };
-  assert.deepEqual(await readEpics(gh), { issues: [{ number: 5 }], prs: [{ number: 9 }] });
-  assert.deepEqual(calls.sort(), ["api user", "search issues someone", "search prs someone"]);
-  const missing = async () => { throw Object.assign(new Error("spawn gh ENOENT"), { code: "ENOENT" }); };
-  assert.equal(await readEpics(missing), null);
-  await assert.rejects(readEpics(async () => { throw new Error("rate limited"); }));
-});
-
-test("a cached source reads again only after 5 minutes, and after a failure only after a minute", async () => {
-  let t = 0, reads = 0, fail = false;
-  const get = cached(5 * 60000, async () => { reads++; if (fail) throw new Error("down"); return reads; }, () => t);
-  assert.equal(await get(), 1);
-  t = 5 * 60000 - 1;
-  assert.equal(await get(), 1);
-  t = 5 * 60000;
-  fail = true;
-  await assert.rejects(get());
-  t += 60000 - 1;
-  await assert.rejects(get());
-  assert.equal(reads, 2, "a failure within the minute is not read again");
-  fail = false;
-  t += 1;
-  assert.equal(await get(), 3);
-});
-
-test("a due epic shows on the page under Waiting on you", async (t) => {
-  const epic = { number: 5, title: "E", url: "https://github.com/me/app/issues/5", repository: { name: "app", nameWithOwner: "me/app" }, labels: [], body: "- [ ] One" };
-  const s = await listen({ epics: async () => ({ issues: [epic], prs: [] }) });
+test("a due epic from the epics file shows on the page under Waiting on you", async (t) => {
+  const epic = { id: "PROJ-5", title: "E", url: "https://acme.atlassian.net/browse/PROJ-5", repo: "app", next: "Slice 1: One" };
+  const s = await listen({ epics: async () => [epic] });
   t.after(s.close);
-  assert.match(await (await fetch(`${s.base}/board`)).text(), /Slice 1 of #5 is next/);
+  assert.match(await (await fetch(`${s.base}/board`)).text(), /Slice 1: One of PROJ-5 is next/);
+});
+
+test("the page links the human's project board only when one is set", async (t) => {
+  const s = await listen({ worktrees: async () => [], board: async () => "https://linear.app/acme/project/x" });
+  t.after(s.close);
+  assert.match(await (await fetch(`${s.base}/`)).text(), /<a href="https:\/\/linear\.app\/acme\/project\/x">[\s\S]*?Project board<\/a>/);
+  const none = await listen({ worktrees: async () => [], board: async () => null });
+  t.after(none.close);
+  assert.doesNotMatch(await (await fetch(`${none.base}/`)).text(), /Project board/);
+});
+
+test("a PR's guided-review page is found by the URL its review stores, on any forge", () => {
+  const reviews = fs.mkdtempSync(path.join(os.tmpdir(), "factory-"));
+  const url = "https://gitlab.com/acme/app/-/merge_requests/12";
+  fs.writeFileSync(path.join(reviews, "acme-app-pr-12.json"), JSON.stringify({ pr: { url } }));
+  fs.writeFileSync(path.join(reviews, "acme-app-pr-12.fix-1.json"), JSON.stringify({ url }));
+  const find = reviewFinder(reviews, "http://127.0.0.1:18475");
+  assert.equal(find(url), "http://127.0.0.1:18475/#acme-app-pr-12");
+  assert.equal(find("https://gitlab.com/acme/app/-/merge_requests/13"), null);
 });
 
 // guided-review serves on local 18475; its links are its tailnet address while tailscale serve points 8475 at it.

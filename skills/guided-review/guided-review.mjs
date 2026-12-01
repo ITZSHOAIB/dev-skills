@@ -2,11 +2,16 @@
 // The review server, on demand. An agent runs these.
 //   node guided-review.mjs start    start serve.mjs, or reuse a running one, and print its URL
 //   node guided-review.mjs stop     stop the server and take it off the tailnet
-import { execFileSync, spawn } from "node:child_process";
+//   node guided-review.mjs wait <slug>   print the fix file once the human sends the review's findings,
+//                                        or `NO_HANDOFF_YET <slug>` after about 4 minutes
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { portHolder, tailscale } from "./tailscale.mjs";
+
+export { portHolder };
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const home = process.env.GUIDED_REVIEW_HOME || path.join(os.homedir(), ".guided-review");
@@ -14,23 +19,6 @@ const stateFile = path.join(home, "server.json"); // { pid, url }: only what sto
 const PORT = 18475; // local
 const HTTPS_PORT = 8475; // tailnet; hands-free has 8470, factory 8477
 const local = `http://127.0.0.1:${PORT}`;
-
-// A session started from Orca on Windows often has no Tailscale on PATH, so fall back to its default install.
-const WINDOWS_EXE = "C:\\Program Files\\Tailscale\\tailscale.exe";
-function tailscale(args) {
-  try {
-    return execFileSync("tailscale", args, { encoding: "utf8", windowsHide: true });
-  } catch (e) {
-    if (e.code !== "ENOENT" || process.platform !== "win32" || !fs.existsSync(WINDOWS_EXE)) throw e;
-    return execFileSync(WINDOWS_EXE, args, { encoding: "utf8", windowsHide: true });
-  }
-}
-
-// What `tailscale serve` already proxies an HTTPS port to, from `tailscale serve status --json`.
-export function portHolder(status, port) {
-  const key = Object.keys(status?.Web ?? {}).find((k) => k.endsWith(`:${port}`));
-  return key ? status.Web[key].Handlers?.["/"]?.Proxy ?? null : null;
-}
 
 // The tailnet URL, or the reason there isn't one.
 export function exposeOn(ts = tailscale) {
@@ -87,6 +75,25 @@ async function start() {
   console.log(url ?? `${local}/`);
 }
 
+// The fix file for the review's current round and head commit, once the page has saved it.
+export function sentFix(slug, reviews = path.join(dir, "reviews")) {
+  try {
+    const review = JSON.parse(fs.readFileSync(path.join(reviews, `${slug}.json`), "utf8"));
+    const file = path.join(reviews, `${slug}.fix-${Number(review.round) || 1}.json`);
+    return JSON.parse(fs.readFileSync(file, "utf8")).sha === review.pr.sha ? file : null;
+  } catch {
+    return null;
+  }
+}
+
+async function wait(slug, ms = 240000) {
+  for (const until = Date.now() + ms; Date.now() < until; await new Promise((r) => setTimeout(r, 1000))) {
+    const file = sentFix(slug);
+    if (file) return console.log(file);
+  }
+  console.log(`NO_HANDOFF_YET ${slug}`);
+}
+
 async function stop() {
   const state = readState();
   // A pid saved before a reboot or crash may now be someone else's process: kill it only while guided-review answers.
@@ -101,8 +108,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process
   const cmd = process.argv[2];
   if (cmd === "start") await start();
   else if (cmd === "stop") await stop();
+  else if (cmd === "wait" && /^[\w.-]+$/.test(process.argv[3] ?? "")) await wait(process.argv[3]);
   else {
-    console.error("Usage: node guided-review.mjs start | stop");
+    console.error("Usage: node guided-review.mjs start | stop | wait <slug>");
     process.exit(1);
   }
 }

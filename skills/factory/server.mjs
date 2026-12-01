@@ -1,5 +1,6 @@
 // Factory server: one read-only page of what runs where in Orca, and what needs the human.
-// Every request reads Orca, its inbox, hands-free and guided-review afresh; only GitHub's epics are kept, for 5 minutes.
+// Every request reads Orca, its inbox, hands-free, guided-review, and the epics and config files in $FACTORY_HOME afresh.
+// It asks no tracker: the skills that change an epic write the epics file.
 // Binds 127.0.0.1 only; `tailscale serve` exposes it on the tailnet over HTTPS.
 // Restarts itself on the same port when one of this folder's .mjs files changes.
 import http from "node:http";
@@ -15,12 +16,11 @@ import { header, otherPages } from "./pages.mjs";
 import { servesLatest } from "./reload.mjs";
 import { portHolder, tailscale } from "./tailscale.mjs";
 
-export const PROJECT = "https://github.com/users/ITZSHOAIB/projects/1";
 const REFRESH_MS = 10000;
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const run = promisify(execFile);
-const EPICS_MS = 5 * 60000;
-const gh = async (...args) => JSON.parse((await run("gh", args, { maxBuffer: 64 << 20, timeout: 30000, windowsHide: true })).stdout);
+const home = () => process.env.FACTORY_HOME || path.join(os.homedir(), ".factory");
+const readJson = (name) => { try { return JSON.parse(fs.readFileSync(path.join(home(), name), "utf8")); } catch { return null; } };
 const orca = async (...args) => JSON.parse((await run("orca", [...args, "--json"], { maxBuffer: 64 << 20, timeout: 20000, windowsHide: true })).stdout).result;
 
 // What the page reads. Tests pass their own; a missing source reads as empty.
@@ -39,21 +39,20 @@ export const liveSources = {
     const res = await fetch(`http://127.0.0.1:${state.port}/pending`, { headers: { "x-agent-key": state.agentKey }, signal: AbortSignal.timeout(2000) });
     return (await res.json()).current;
   },
-  epics: cached(EPICS_MS, () => readEpics(gh)),
+  // [{ id, title, url, repo, next, building, done }], written by to-epics, refine and ship.
+  epics: async () => readJson("epics.json") ?? [],
+  // The human's project board, in any tracker: config.json's board, set by `factory.mjs start --board`.
+  board: async () => readJson("config.json")?.board ?? null,
   // The other pages behind the factory that are running, for the header. Not a board section.
   pages: (host) => otherPages("Factory", host),
-  // guided-review stores reviews/<owner>-<repo>-pr-<n>.json next to this skill, and opens each in its inbox at /#<slug>;
-  // see reviewBase.
+  // guided-review stores reviews/<slug>.json next to this skill, each naming its PR's URL, and opens each in its
+  // inbox at /#<slug>; see reviewBase.
   reviewPage: async () => {
     const reviews = path.join(fs.realpathSync(dir), "..", "guided-review", "reviews");
     if (!fs.existsSync(reviews)) return () => null;
     const base = await reviewBase();
     if (!base) return () => null;
-    return (prUrl) => {
-      const m = /github\.com\/([^/]+)\/([^/]+)\/pull\/(\d+)/.exec(prUrl ?? "");
-      const slug = m && `${m[1]}-${m[2]}-pr-${m[3]}`.toLowerCase().replace(/[^a-z0-9.-]+/g, "-");
-      return slug && fs.existsSync(path.join(reviews, `${slug}.json`)) ? `${base}/#${slug}` : null;
-    };
+    return reviewFinder(reviews, base);
   },
 };
 
@@ -74,30 +73,16 @@ export async function reviewBase({ ts = tailscale, probe = fetch } = {}) {
   return REVIEW_LOCAL;
 }
 
-// Open epics and open PRs across the signed-in user's repos, one search each. No gh reads as empty.
-export async function readEpics(gh) {
-  try {
-    const { login } = await gh("api", "user");
-    const [issues, prs] = await Promise.all([
-      gh("search", "issues", "--owner", login, "--label", "epic", "--state", "open", "--limit", "500", "--json", "number,title,body,labels,repository,url,updatedAt"),
-      gh("search", "prs", "--owner", login, "--state", "open", "--limit", "500", "--json", "number,body,repository"),
-    ]);
-    return { issues, prs };
-  } catch (e) {
-    if (e.code === "ENOENT") return null;
-    throw e;
+// The guided-review page for a PR URL, from the stored reviews' own URLs. Fix files are not reviews.
+export function reviewFinder(reviews, base) {
+  const slugs = new Map();
+  for (const name of fs.readdirSync(reviews).filter((n) => n.endsWith(".json") && !/\.fix-\d+\.json$/.test(n))) {
+    try {
+      const url = JSON.parse(fs.readFileSync(path.join(reviews, name), "utf8")).pr?.url;
+      if (url) slugs.set(url, name.slice(0, -".json".length));
+    } catch {}
   }
-}
-
-// Keeps what read() gave for ms, so the 10-second refresh doesn't hit GitHub each time. A failure is kept for failMs.
-export function cached(ms, read, clock = Date.now, failMs = 60000) {
-  let until = -Infinity, value;
-  return () => {
-    if (clock() < until) return value;
-    until = clock() + ms;
-    value = read().catch((e) => { until = clock() + failMs; throw e; });
-    return value;
-  };
+  return (prUrl) => (slugs.has(prUrl) ? `${base}/#${slugs.get(prUrl)}` : null);
 }
 
 // Adds each message's sent time from the full listing, matched by id.
@@ -106,7 +91,7 @@ export function withTimes(messages, full) {
   return messages.map((m) => (at.get(m.id) ? { ...m, createdAt: at.get(m.id) } : m));
 }
 
-const LABELS = { worktrees: "Orca's worktrees", inbox: "the orchestration inbox", handsFree: "hands-free", epics: "GitHub's epics", reviewPage: "guided-review" };
+const LABELS = { worktrees: "Orca's worktrees", inbox: "the orchestration inbox", handsFree: "hands-free", epics: "the epics file", board: "the config file", reviewPage: "guided-review" };
 
 async function sections(sources, repo) {
   const names = Object.keys(LABELS);
@@ -114,11 +99,12 @@ async function sections(sources, repo) {
   const data = Object.fromEntries(names.map((n, i) => [n, got[i].status === "fulfilled" ? got[i].value : null]));
   const warnings = names.filter((n, i) => got[i].status === "rejected")
     .map((n) => `<p class="fy-warn">Couldn't read ${LABELS[n]}, so it is missing below.</p>`);
-  const b = board({ worktrees: data.worktrees ?? [], inbox: data.inbox ?? [], handsFree: data.handsFree, epics: data.epics, reviewPage: data.reviewPage ?? (() => null) });
-  return { html: warnings.join("\n") + render(b, { repo }), waits: waiting(b) };
+  const b = board({ worktrees: data.worktrees ?? [], inbox: data.inbox ?? [], handsFree: data.handsFree, epics: data.epics ?? [], reviewPage: data.reviewPage ?? (() => null) });
+  return { html: warnings.join("\n") + render(b, { repo }), waits: waiting(b), project: data.board };
 }
 
-const page = ({ html, waits }, links) => `<!doctype html>
+const escapeAttr = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const page = ({ html, waits, project }, links) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -143,7 +129,7 @@ ${header("Factory", { links, waits })}
 <div class="fy-wrap">
 <main>
 <h1 class="fy-sr">Factory board</h1>
-<p class="fy-updated"><span>Updated <time id="fy-updated"></time> · every ${REFRESH_MS / 1000} s</span><a href="${PROJECT}">${icon("external-link")}Project board</a></p>
+<p class="fy-updated"><span>Updated <time id="fy-updated"></time> · every ${REFRESH_MS / 1000} s</span>${/^https?:\/\//.test(project ?? "") ? `<a href="${escapeAttr(project)}">${icon("external-link")}Project board</a>` : ""}</p>
 <div id="fy-board">
 ${html}
 </div>

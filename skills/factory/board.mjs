@@ -1,4 +1,4 @@
-// Turns what Orca, its inbox, hands-free and GitHub's epics report into four lifecycle lanes of cards, and renders them as a kanban.
+// Turns what Orca, its inbox, hands-free and the epics file report into four lifecycle lanes of cards, and renders them as a kanban.
 // Pure: server.mjs gathers the data on each request and passes it in.
 // The markup and STYLES are scoped under .fy; the colours, type and spacing are UI.md's shared tokens.
 import { icon } from "./icons.mjs";
@@ -6,13 +6,14 @@ import { SHARED_STYLES } from "./pages.mjs";
 
 const WAITING = new Set(["blocked", "waiting"]);
 const STALE_MS = 60 * 60000;
-const IN_FLIGHT = new Set(["ready-for-agent", "agent-building"]);
 const escape = (text) => String(text ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const oneLine = (text, max = 220) => {
   const s = String(text ?? "").replace(/\s+/g, " ").trim();
   return s.length > max ? `${s.slice(0, max - 1)}…` : s;
 };
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+// A ticket reference as people write it: #42 for a bare number, PROJ-12 as it is.
+const ref = (id) => (/^\d+$/.test(String(id)) ? `#${id}` : String(id));
 const time = (t) => (typeof t === "number" ? t : t ? Date.parse(t) || null : null);
 
 // The lanes, in the order a person should deal with them.
@@ -32,12 +33,9 @@ function checksText(sum) {
 }
 const allPassed = (sum) => !!sum?.total && sum.passed === sum.total;
 
-// The issue Orca linked, else the number in a `<type>/<n>-slug` branch, on the PR's repo.
+// The issue Orca linked to the worktree.
 function issueOf(w) {
-  if (w.linkedIssue?.url) return { number: w.linkedIssue.number, url: w.linkedIssue.url };
-  const n = /^(?:refs\/heads\/)?[\w-]+\/(\d+)-/.exec(w.branch ?? "")?.[1];
-  const repo = /^(https:\/\/github\.com\/[^/]+\/[^/]+)\/pull\//.exec(w.linkedPR?.url ?? "")?.[1];
-  return n && repo ? { number: Number(n), url: `${repo}/issues/${n}` } : null;
+  return w.linkedIssue?.url ? { number: w.linkedIssue.number, url: w.linkedIssue.url } : null;
 }
 const issueNumber = (w) => issueOf(w)?.number ?? (Number(/^(?:refs\/heads\/)?[\w-]+\/(\d+)-/.exec(w.branch ?? "")?.[1]) || null);
 
@@ -53,25 +51,14 @@ function worktreeFor(from, live) {
   return hits.length === 1 ? hits[0] : null;
 }
 
-// The position of an epic's first unticked slice, counting every checkbox in its body; null when all are ticked.
-function nextSlice(body) {
-  const boxes = [...String(body ?? "").matchAll(/^\s*[-*] \[([ xX])\]/gm)];
-  const i = boxes.findIndex((m) => m[1] === " ");
-  return i < 0 ? null : i + 1;
+// An epic is due when it isn't done and no slice is being built: its `building` is unset, or names a PR that
+// Orca shows merged or closed, or no longer shows at all. `true` means a build started before its PR was opened.
+function dueEpics(epics, live) {
+  const prs = new Map(live.flatMap((w) => (w.linkedPR?.url ? [[w.linkedPR.url, w.linkedPR.state]] : [])));
+  return (Array.isArray(epics) ? epics : []).filter((e) => e?.id && !e.done && !(e.building === true || (e.building && ["open", "draft"].includes(prs.get(e.building)))));
 }
 
-// An epic is due when a slice is left and nothing is in flight: no agent label, no open `Part of #<epic>` PR in its repo.
-function dueEpics({ issues = [], prs = [] } = {}) {
-  return issues.flatMap((e) => {
-    const n = nextSlice(e.body);
-    if (!n || (e.labels ?? []).some((l) => IN_FLIGHT.has(l.name))) return [];
-    const part = new RegExp(`\\bPart of #${e.number}(?!\\d)`, "i");
-    if (prs.some((p) => p.repository?.nameWithOwner === e.repository?.nameWithOwner && part.test(p.body ?? ""))) return [];
-    return [{ ...e, slice: n }];
-  });
-}
-
-export function board({ worktrees = [], inbox = [], handsFree = null, epics = null, reviewPage = () => null, now = Date.now() } = {}) {
+export function board({ worktrees = [], inbox = [], handsFree = null, epics = [], reviewPage = () => null, now = Date.now() } = {}) {
   const reply = [], review = [], working = [], tidy = [];
   const live = worktrees.filter((w) => !w.isArchived);
   const base = (w) => {
@@ -128,10 +115,10 @@ export function board({ worktrees = [], inbox = [], handsFree = null, epics = nu
       title: oneLine(handsFree.question, 400), task: handsFree.from || "", since: time(handsFree.since) });
   }
 
-  for (const e of dueEpics(epics ?? {})) {
-    reply.push({ ...base({ repo: e.repository?.name ?? "GitHub", displayName: `epic #${e.number}` }), issue: { number: e.number, url: e.url },
-      key: `epic:${e.repository?.nameWithOwner}#${e.number}`, lane: "reply", kind: "epic", status: "Next slice",
-      title: `Slice ${e.slice} of #${e.number} is next: shape it, or label it if shaped`, task: oneLine(e.title, 120), since: null }); // no one has been waiting: keep it out of the wait order and the lead
+  for (const e of dueEpics(epics, live)) {
+    reply.push({ ...base({ repo: e.repo || "Epics", displayName: `epic ${ref(e.id)}` }), issue: e.url ? { number: e.id, url: e.url } : null,
+      key: `epic:${e.repo}:${e.id}`, lane: "reply", kind: "epic", status: "Next slice",
+      title: `${e.next ? oneLine(e.next, 120) : "The next slice"} of ${ref(e.id)} is next: refine it, or build it if refined`, task: oneLine(e.title, 120), since: null }); // no one has been waiting: keep it out of the wait order and the lead
   }
 
   // Longest wait first; undated last. Working: stale first, then failing checks. Tidy: newest first.
@@ -177,12 +164,13 @@ function action(c) {
   const link = (label, href, hint = "") => ({ label, href, hint });
   if (c.kind === "hands-free") return { hint: "It is on your phone in hands-free. Answer it there." };
   if (c.kind === "question") return c.taskId ? { label: "Copy task ID", copy: c.taskId, hint: "Answer it from the coordinator's Orca terminal." } : { hint: "Answer it from the coordinator's Orca terminal." };
-  if (c.kind === "epic") return link(`Open epic #${c.issue.number}`, c.issue.url, "Shape the slice, or label it ready-for-agent if it is shaped already.");
+  if (c.kind === "epic") return c.issue ? link(`Open epic ${ref(c.issue.number)}`, c.issue.url, "Refine the slice with /refine, or build it with /ship if it is refined already.")
+    : { hint: "Refine the slice with /refine, or build it with /ship if it is refined already." };
   if (c.kind === "agent" && c.lane === "reply") return { label: "Copy worktree name", copy: c.worktree, hint: "Reply in the agent's Orca terminal." };
   if (c.lane === "review") return c.review ? link("Open guided review", c.review) : link(`Open PR #${c.pr.number}`, c.pr.url);
   if (c.lane === "tidy") return link(`Open PR #${c.pr.number}`, c.pr.url, `${c.status}. Remove the worktree in Orca when you're done with it.`);
   if (c.pr) return link(`Open PR #${c.pr.number}`, c.pr.url);
-  if (c.issue) return link(`Open issue #${c.issue.number}`, c.issue.url);
+  if (c.issue) return link(`Open issue ${ref(c.issue.number)}`, c.issue.url);
   return {};
 }
 
@@ -195,7 +183,7 @@ function detail(c, now) {
   const tag = L.name === c.status ? escape(c.status) : `${escape(L.name)} · ${escape(c.status)}`;
   const when = (c.since == null ? "" : ` · ${WHERE[c.lane]}${age(c.since, now, true)}${c.lane === "tidy" ? " ago" : ""}`)
     + (c.stale ? ` · no activity for ${age(c.idle, now, true)}` : "");
-  const links = [c.pr && `<a href="${escape(c.pr.url)}">PR #${escape(c.pr.number)}</a>`, c.issue && `<a href="${escape(c.issue.url)}">Issue #${escape(c.issue.number)}</a>`,
+  const links = [c.pr && `<a href="${escape(c.pr.url)}">PR #${escape(c.pr.number)}</a>`, c.issue && `<a href="${escape(c.issue.url)}">${c.kind === "epic" ? "Epic" : "Issue"} ${escape(ref(c.issue.number))}</a>`,
     c.review && `<a href="${escape(c.review)}">Guided review</a>`].filter(Boolean).join("");
   const button = act.href ? `<a class="fy-btn primary" href="${escape(act.href)}">${escape(act.label)}</a>`
     : act.copy ? `<button type="button" class="fy-btn primary" data-copy="${escape(act.copy)}">${escape(act.label)}: <span class="fy-mono">${escape(act.copy)}</span></button>` : "";

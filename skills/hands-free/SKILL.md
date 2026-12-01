@@ -8,11 +8,13 @@ disable-model-invocation: true
 
 From `/hands-free` until this session's task ends, every question for the human goes to their phone instead of the chat. The human is away from the screen, somewhere they can listen. Whatever skill or task is running still decides _what_ to ask; this skill only decides _where_.
 
-`<skill dir>` is the folder holding this SKILL.md, and `live` below means `node <skill dir>/live.mjs`. Needs `node` and Tailscale with MagicDNS and HTTPS certificates on this machine, and Chrome on the phone. The neural voice is optional (`uv` and the Kokoro model files, see the README); without it the phone's own voice reads.
+`<skill dir>` is the folder holding this SKILL.md, and `live` below means `node <skill dir>/live.mjs`. Needs `node`, Chrome on the phone, and an HTTPS address the phone can reach: Tailscale with MagicDNS and HTTPS certificates on this machine, or one the human sets up (see Start). The neural voice is optional (`uv` and the Kokoro model files, see the README); without it the phone's own voice reads.
 
 ## 1. Start
 
-Run `live start` and give the human the link it prints, once. If it fails, say why in one line and keep asking in chat. Then carry on:
+Run `live start` and give the human the link it prints, once.
+
+When it prints `NO_PHONE_ADDRESS`, ask the human in chat, once: either turn on Tailscale, or give an `https://` address that forwards to `http://127.0.0.1:18470` on this machine (a tunnel such as `cloudflared` or `ngrok`, or their own reverse proxy), or stay in chat. With an address, run `live start --url <address>`; it is kept for later sessions, and `live start --url tailscale` goes back to the tailnet. If start fails any other way, say why in one line and keep asking in chat. Then carry on:
 
 - **A task is already running** (for example, `/hands-free` sent as the reply to a ship question): resume it where it stopped, starting by asking the waiting question on the phone.
 - **`/hands-free` came with a task:** start that task now.

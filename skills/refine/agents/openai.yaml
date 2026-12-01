@@ -1,0 +1,5 @@
+interface:
+  display_name: "Refine"
+  short_description: "Turn a report into a ready ticket that ship can build"
+policy:
+  allow_implicit_invocation: false

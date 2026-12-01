@@ -10,7 +10,7 @@
   <a href="#which-skill-do-i-need">Which skill?</a> &ensp;·&ensp;
   <a href="#the-workflow">The workflow</a> &ensp;·&ensp;
   <a href="#to-epics">To Epics</a> &ensp;·&ensp;
-  <a href="#shape">Shape</a> &ensp;·&ensp;
+  <a href="#refine">Refine</a> &ensp;·&ensp;
   <a href="#ship">Ship</a> &ensp;·&ensp;
   <a href="#pr">PR</a> &ensp;·&ensp;
   <a href="#guided-review">Guided Review</a> &ensp;·&ensp;
@@ -91,8 +91,8 @@ The skills choose no models. Each setting lives with whatever already owns it:
 | You are about to… | Use | Run it with |
 |---|---|---|
 | **Plan a project as a small set of prioritized, dependency-aware epics** | [To Epics](#to-epics) | `/to-epics <PRD or roadmap>` |
-| **Turn a bug report or rough request** into an issue ready to build, or ready an epic's next slice | [Shape](#shape) | `/shape #57` |
-| **Build a ticket or issue** and get a draft PR | [Ship](#ship) | `/ship #42` |
+| **Turn a bug report or rough request** into a ticket ready to build, or ready an epic's next slice | [Refine](#refine) | `/refine #57` |
+| **Build a ticket** and get a draft PR | [Ship](#ship) | `/ship #42` |
 | **Open a PR** and want a body that reviews fast | [PR](#pr) | "write the PR body" |
 | **Merge your own change** and want a fresh pair of eyes first | [Guided Review](#guided-review) | `/guided-review main` |
 | **Review someone else's PR** and want to make the calls yourself | [Guided Review](#guided-review) | `/guided-review <PR URL>` |
@@ -108,17 +108,17 @@ The skills choose no models. Each setting lives with whatever already owns it:
 ```mermaid
 flowchart LR
     P["Plan<br/><b>to-epics</b>"] --> B["Build<br/><b>ship</b>"]
-    T["Report<br/><b>shape</b>"] --> B
+    T["Report<br/><b>refine</b>"] --> B
     B -->|"draft PR,<br/>body by <b>pr</b>"| R["Review<br/><b>guided-review</b>"]
-    R -->|"Post review:<br/>/fix review"| B
+    R -->|"Send to implementor:<br/>fix file"| B
     R -->|"you merge"| L["Release<br/><b>cold-docs</b><br/><b>cold-walkthrough</b>"]
 ```
 
 The skills share four rules:
 
-- **The agent does the legwork; you make the calls.** Issue maps, fixes, and grilled decisions wait for your approval.
+- **The agent does the legwork; you make the calls.** Ticket maps, fixes, and grilled decisions wait for your approval.
 - **Every finding is verified.** A report needs a concrete scenario and is checked against the source before it reaches you. Invented problems are dropped.
-- **Nothing goes out without you.** No skill approves a PR, marks it ready, or merges. Review comments go out only when you press **Post review**.
+- **Nothing goes out without you.** No skill approves a PR, marks it ready, or merges. The approved findings reach the implementor only when you press **Send to implementor**.
 - **Fresh eyes where context blinds.** The cold skills, and guided-review's `cold` lens, borrow two roles from the [Elephant-Goldfish Model](https://github.com/google/elephant-goldfish-model):
 
 ```mermaid
@@ -138,60 +138,60 @@ The goldfish sees the code, the docs, or the product, and nothing about why they
 
 | Skill | Takes | Can touch | Cost | Best moment |
 |---|---|---|---|---|
-| [`to-epics`](#to-epics) | A PRD or roadmap | Read; draft and publish issues with approval | Medium | Before implementation starts |
-| [`shape`](#shape) | A report or rough issue | Read; runs a reproduction; posts the shaped issue with approval | Low | When a report comes in |
-| [`ship`](#ship) | An issue, ticket, or spec | Edits code, pushes a branch, opens a draft PR; posts decisions with approval; replies to the `/fix` reviews it fixes | Medium | When a ticket is ready to build |
+| [`to-epics`](#to-epics) | A PRD or roadmap | Read; draft and publish tickets with approval | Medium | Before implementation starts |
+| [`refine`](#refine) | A report or rough ticket | Read; runs a reproduction; posts the refined ticket with approval | Low | When a report comes in |
+| [`ship`](#ship) | A ticket or spec | Edits code, pushes a branch, opens a draft PR; posts decisions with approval; records its replies in the fix file it fixes | Medium | When a ticket is ready to build |
 | [`pr`](#pr) | Your own PR body | None | Minimal | Every time you open a PR |
-| [`guided-review`](#guided-review) | A PR or your branch | Read; fixes your branch with approval; posts a `/fix` review when you press Post review | Low to high, by tier | Reviewing any PR, or before merging your own |
+| [`guided-review`](#guided-review) | A PR or your branch | Read; fixes your branch with approval; saves the approved findings as a fix file when you press Send to implementor | Low to high, by tier | Reviewing any PR, or before merging your own |
 | [`cold-docs`](#cold-docs) | Documentation | Read | Low | On any docs change |
 | [`cold-walkthrough`](#cold-walkthrough) | A whole product | Read and run | High | Before a release |
-| [`hands-free`](#hands-free) | Any task that asks you things | Runs a local page on your tailnet | Minimal | When you're away from the screen but can talk |
-| [`factory`](#factory) | Your Orca workspaces | Read only; runs a local page on your tailnet | Minimal | When several agents run at once |
+| [`hands-free`](#hands-free) | Any task that asks you things | Runs a local page, on your tailnet or an address you give it | Minimal | When you're away from the screen but can talk |
+| [`factory`](#factory) | Your Orca workspaces | Read only; runs a local page, on your tailnet or this machine | Minimal | When several agents run at once |
 
 ---
 
 ## To Epics
 
-> A short issue list can still give implementors everything they need.
+> A short ticket list can still give implementors everything they need.
 
-To Epics turns a PRD, roadmap, or project discussion into a compact map of domain epics. Work that can be built together or in parallel stays as checklist slices inside the epic, so every task does not become a separate issue. Each epic gets a priority, milestone, real blocking links, implementation scope, acceptance checks, verification, and a completion condition.
+To Epics turns a PRD, roadmap, or project discussion into a compact map of domain epics. Work that can be built together or in parallel stays as checklist slices inside the epic, so every task does not become a separate ticket. Each epic gets a priority, milestone, real blocking links, implementation scope, acceptance checks, verification, and a completion condition.
 
 ```text
 /to-epics docs/prd.md
 /to-epics "Plan the migration to the new API"
 ```
 
-It reads the current repository and issue tracker, checks existing work for duplicates, and shows you the proposed domains, priorities, slices, and dependency waves. It only creates or edits issues after you approve the concrete map. Slices stay in the epic unless separate discussion, ownership, or outside contribution justifies a sub-issue.
+It reads the current repository and tracker, checks existing work for duplicates, and shows you the proposed domains, priorities, slices, and dependency waves. It only creates or edits tickets after you approve the concrete map. Slices stay in the epic unless separate discussion, ownership, or outside contribution justifies a child ticket. The tracker's own words and features are used throughout, so it fits GitHub or GitLab issues, Jira, Linear, Azure Boards, or another. With no tracker you can reach, it prints the reviewed map and keeps it in the roadmap file, publishing nothing.
 
-**Needs:** `gh` authenticated for the target GitHub repository. It does not use subagents.
+**Needs:** any tracker you can reach with whatever CLI, API, or connector this environment has. It does not use subagents.
 
 ---
 
-## Shape
+## Refine
 
-> A report in, an issue ready to build out.
+> A report in, a ticket ready to build out.
 
-Shape turns a bug report, feature request, or rough issue into one [`ship`](#ship) can build without asking: the problem in a paragraph, a reproduction for a bug, checkable acceptance items, and the decisions still open.
+Refine turns a bug report, feature request, or rough ticket into one [`ship`](#ship) can build without asking: the problem in a paragraph, a reproduction for a bug, checkable acceptance items, and the decisions still open.
 
 ```text
-/shape #57
-/shape "export fails with a 500 when the name has an emoji"
-/shape #143             an epic: shapes its next slice
+/refine #57
+/refine "export fails with a 500 when the name has an emoji"
+/refine #143             an epic: refines its next slice
 ```
 
-For an epic, it shapes one slice at a time, just before it is built: it checks the next slice against the merged ones and the code, sizes it to one reviewable PR, and posts it as a `slice <N>` comment, updating the epic's checklist when the plan changed. Later slices stay rough until their turn, so the plan keeps up with what was learned.
+For an epic, it refines one slice at a time, just before it is built: it checks the next slice against the merged ones and the code, sizes it to one reviewable PR, and posts it as a `slice <N>` comment, updating the epic's checklist when the plan changed. Later slices stay rough until their turn, so the plan keeps up with what was learned.
 
 | Step | What happens |
 |---|---|
 | **Read** | The report and its comments, followed into the code it points at. |
 | **Sort** | Searches for duplicates, then sorts it: duplicate, question, needs info, bug, or feature. |
 | **Reproduce** | For a bug, runs the steps or a small test once until it fails, in a temporary worktree of the default branch. |
-| **Draft** | A comment with Problem, Reproduce, Acceptance, and Open decisions, plus labels the repo already has. |
-| **Post** | Comments on the issue, or opens one for a pasted report, only after you approve the text. |
+| **Draft** | A comment with Problem, Reproduce, Acceptance, and Open decisions, plus labels the tracker already has. |
+| **Post** | Comments on the ticket, or opens one for a pasted report, only after you approve the text. |
 
-It commits no code and closes nothing. A duplicate, question, or report missing key details gets a drafted reply instead.
+It commits no code and closes nothing. A duplicate, question, or report missing key details gets a drafted reply instead. With no tracker you can reach, it prints what it would post and stops.
 
-**Needs:** `gh` authenticated for the target repository. It does not use subagents.
+**Needs:** any tracker you can reach with whatever CLI, API, or connector this environment has. Pasted text works with no tracker at all. It does not use subagents.
 
 ---
 
@@ -199,30 +199,30 @@ It commits no code and closes nothing. A duplicate, question, or report missing 
 
 > One ticket in, one draft PR out.
 
-The agent takes an issue, ticket, spec, or task and carries it to a **draft PR**. If decisions are still open, it grills you first. That is the only time it asks you anything; after that it runs on its own.
+The agent takes a ticket, spec, or task and carries it to a **draft PR**. If decisions are still open, it grills you first. That is the only time it asks you anything; after that it runs on its own.
 
 ```text
 /ship #42
 /ship docs/specs/webhooks.md --no-grill
-/ship https://github.com/OWNER/REPO/pull/42#pullrequestreview-123     a fix run
+/ship reviews/acme-app-pr-42.fix-1.json      a fix run, from guided-review
 /ship "rate-limit the export endpoint" --no-pr
 ```
 
 | Step | What happens |
 |---|---|
-| **Read** | The issue, its comments, and linked docs become a list of checkable acceptance items. |
-| **Grill** | Runs only when a decision is open or an item can't be checked (`--grill` and `--no-grill` override). Agreed decisions are posted as an issue comment once you approve the text. |
-| **Branch** | A `<type>/<issue>-<slug>` branch from a fresh default branch, with each issue marked `Closes` or `Part of`. |
+| **Read** | The ticket, its comments, and linked docs become a list of checkable acceptance items. |
+| **Grill** | Runs only when a decision is open or an item can't be checked (`--grill` and `--no-grill` override). Agreed decisions are posted on the ticket once you approve the text, or kept in a temp folder when there is no tracker. |
+| **Branch** | A `<type>/<ticket>-<slug>` branch from a fresh default branch, with each ticket linked as `Closes` or `Part of` in the form the forge and tracker recognise. |
 | **Build** | Test-first: each item's test goes red before any code is written; small conventional commits. |
 | **Check** | Every CI check that can run locally, then one read of its own diff against the acceptance items. The full review is yours, with [`guided-review`](#guided-review). |
-| **Draft PR** | Pushed, a body written with [`pr`](#pr), opened as a draft, and CI watched; red checks it caused are fixed. |
+| **Draft PR** | Pushed, a body written with [`pr`](#pr) when it is installed (its four sections are inlined otherwise), opened as a draft, and CI watched; red checks it caused are fixed. |
 | **Hand off** | In [Orca](https://github.com/stablyai/orca), `/guided-review` starts on the draft in a new agent tab, so the build session stays clean. `SHIP_REVIEWER` picks the reviewer (`claude claude-sonnet-5-5`, or `opencode` with its configured model); unset, it is the same agent. |
 
 It never marks the PR ready, requests reviewers, or merges. Work through the review on the draft (outside Orca, run `/guided-review <PR URL>` yourself), then mark it ready yourself. `--no-pr` stops before pushing and prints the PR title and body.
 
-Started on a `/fix` review's URL, it runs a **fix run** on that PR: it checks each item against the code, fixes the ones that hold test-first, replies on each comment with the commit or the reason it did not change, pushes, and hands off to a re-review. See [the review loop](#the-review-loop).
+Started on a fix file from [`guided-review`](#guided-review), or on a `/fix` review pasted into chat, it runs a **fix run** on that PR: it checks each item against the code, fixes the ones that hold test-first, writes its replies into the fix file, pushes, and hands off to a re-review. See [the review loop](#the-review-loop).
 
-**Needs:** `gh` with push access, `pr` from this repo, and Matt Pocock's [`grilling`](https://github.com/mattpocock/skills) skill for the grill step. Orca is optional.
+**Needs:** `git` with push access and a forge you can reach with whatever CLI, API, or connector this environment has (GitHub, GitLab, Bitbucket, Azure DevOps, …). [`pr`](#pr) when installed; otherwise its sections are inlined. Matt Pocock's [`grilling`](https://github.com/mattpocock/skills) for the grill step, or a one-question-at-a-time fallback. Orca is optional.
 
 ---
 
@@ -248,7 +248,7 @@ A fork of Matt Pocock's [`pr`](https://github.com/mattpocock/skills) skill. The 
 
 > You review. The agent prepares the evidence and the hand-off.
 
-One review skill for any change: someone else's PR, or your own branch before you merge it. The agent sizes up the change, picks the checks it deserves, verifies every finding, and builds one review page. It never gives a verdict for you to rubber-stamp, and it posts to the PR only when you press **Post review**.
+One review skill for any change: someone else's PR, or your own branch before you merge it. The agent sizes up the change, picks the checks it deserves, verifies every finding, and builds one review page. It never gives a verdict for you to rubber-stamp. Nothing is posted to the forge: the approved findings reach the implementor only when you press **Send to implementor**.
 
 ```text
 /guided-review https://github.com/OWNER/REPO/pull/123
@@ -257,7 +257,7 @@ One review skill for any change: someone else's PR, or your own branch before yo
 /guided-review main docs/designs/webhooks.md
 ```
 
-A PR URL or number reviews someone else's PR and ends in a prompt you hand to its implementor, or a `/fix` review you post to the PR. A git ref reviews your own change and ends in a fix loop in the same session. `cold-review` is now an alias for the second.
+A PR URL or number reviews someone else's PR and ends in a fix file you hand to its implementor, or a prompt you copy. A git ref reviews your own change and ends in a fix loop in the same session. `cold-review` is now an alias for the second.
 
 <details open>
 <summary><b>How it works</b></summary>
@@ -266,13 +266,13 @@ A PR URL or number reviews someone else's PR and ends in a prompt you hand to it
 
 ```mermaid
 flowchart LR
-    A["Gather<br/>diff, claims, issues,<br/>CI, tests in a worktree"] --> B["Triage<br/>type and tier"]
+    A["Gather<br/>diff, claims, tickets,<br/>CI, tests in a worktree"] --> B["Triage<br/>type and tier"]
     B --> C["Main pass<br/>plus chosen lenses"]
     C --> D{"Verify<br/>confidence ≥ 80?"}
     D -->|yes| E["Review page"]
     D -->|no| X[Dropped]
     E --> F{"You approve<br/>or dismiss"}
-    F -->|PR| G["Prompt for the<br/>implementor"]
+    F -->|PR| G["Fix file for the<br/>implementor"]
     F -->|your branch| H["Fixes applied<br/>here"]
 ```
 
@@ -286,7 +286,7 @@ flowchart LR
 
 | Lens | Question |
 |---|---|
-| **main** | Is it correct, tested, and true to its PR body and linked issues? Plus the repo's written rules, and the easy-to-miss risks in CI workflows, migrations, and dependency bumps. |
+| **main** | Is it correct, tested, and true to its PR body and linked tickets? Plus the repo's written rules, and the easy-to-miss risks in CI workflows, migrations, and dependency bumps. |
 | **history** | Does it undo a recent deliberate fix, or repeat a point an earlier review raised? |
 | **cold** | What does the code say to a reader who knows nothing about why it was written? |
 | **security** | Is there a concrete path from attacker input to a dangerous sink? |
@@ -303,35 +303,35 @@ flowchart LR
 |---|---|
 | **Problem, approach, shape** | What the change solves, how, and a small call tree or diff sketch drawn from the code, not copied from the PR body. |
 | **Reading order** | The changed files in the order worth reading them, each with what to look for. |
-| **Claims checked** | Every claim the PR body and linked issues make, marked *matches*, *contradicted*, *unclear*, or *unverified*. |
+| **Claims checked** | Every claim the PR body and linked tickets make, marked *matches*, *contradicted*, *unclear*, or *unverified*. |
 | **Checks** | Tier, type, CI status, and each lens that ran or was skipped, with the reason. |
 | **Findings** | Each with a scenario, a fix, a test to write first, its confidence and lens, and a line link into the PR. **Approve** or **Dismiss** it, and add a comment. |
 | **Questions** | Calls only you can make, each with a box for your answer. |
 | **Prompt** | Rebuilt live from what you approved: the implementor verifies each item before fixing it, fixes only what holds, and reports a verdict per item. |
-| **Post review** | PR mode, once every finding is decided and one is approved: posts the approved findings to the PR as one `/fix` review, and shows its link. |
+| **Send to implementor** | PR mode, once every finding is decided and one is approved: saves the approved findings as a fix file, `reviews/<slug>.fix-<round>.json`, next to the review. Nothing is posted to the forge. |
 
 ### The review loop
 
-GitHub carries the hand-off, so a review survives the session that made it and records what was sent and fixed.
+The fix file carries the hand-off, so a review survives the session that made it and records what was sent and fixed.
 
 ```mermaid
 flowchart LR
-    R["/guided-review PR"] --> P["You approve findings,<br/>press <b>Post review</b>"]
-    P -->|"/fix review on the PR"| S["/ship review URL<br/>fixes, replies, pushes"]
+    R["/guided-review PR"] --> P["You approve findings,<br/>press <b>Send to implementor</b>"]
+    P -->|"fix file"| S["/ship <fix file><br/>fixes, replies, pushes"]
     S -->|"hand-off"| RR["/guided-review PR<br/>re-review"]
     RR --> P
 ```
 
-- **Post review** posts one review: a body starting `/fix — review round <N>`, and each approved finding as an inline comment at its line, with your note. A finding whose line is not in the diff goes in the body. The review server posts it; your choices stay in the browser.
-- **`/ship <review URL>`** fixes each item, replies on each comment with the commit or the reason it did not change, pushes, and starts the next review in Orca.
-- **Re-review**: when the PR already has a `/fix` review by you, guided-review reviews only the commits since it, and checks each item got a reply and a real fix. A missing one is a finding. Round N counts your earlier `/fix` reviews.
+- **Send to implementor** saves one file, `reviews/<slug>.fix-<round>.json`: the PR's URL, branch, and reviewed commit, the round, the check commands, and each approved finding with your note, plus your answers. Nothing is posted to the forge; your choices stay in the browser until you send them.
+- **`/ship <fix file>`** checks each item, fixes the ones that hold test-first, writes a reply per item into the same file, pushes, and starts the next review in Orca.
+- **Re-review**: when the PR already has a fix file, guided-review reviews only the commits since it, and checks each item got a reply and a real fix. A missing one is a finding. Round N counts the earlier fix files.
 
 <details>
 <summary><b>Reviewing your own branch</b></summary>
 
 <br>
 
-Pass a git ref, and optionally a spec. The cold read always runs here: where its paraphrase differs from what you meant, the code is misleading even if it works. Approve findings on the page, paste the prompt back into the chat, and the agent applies them and reruns the checks. If a fix was large, it offers one more round with a fresh cold reader. It edits your working tree and commits only when you ask.
+Pass a git ref, and optionally a spec. The cold read always runs here: where its paraphrase differs from what you meant, the code is misleading even if it works. Approve findings on the page, then press **Send to implementor** (or copy the prompt and paste it back into the chat), and the agent applies them and reruns the checks. If a fix was large, it offers one more round with a fresh cold reader. It edits your working tree and commits only when you ask.
 
 </details>
 
@@ -340,11 +340,11 @@ Pass a git ref, and optionally a spec. The cold read always runs here: where its
 
 <br>
 
-Each review is stored as `reviews/<slug>.json` (and a standalone `.html` copy) inside the installed skill folder (git-ignored). `guided-review.mjs start` serves an inbox of all of them, grouped by what each needs from you, at `https://<machine>.<tailnet>.ts.net:8475/`, or on `http://127.0.0.1:18475/` only without Tailscale, and `guided-review.mjs stop` takes it down. The server restarts itself on the same port when its code changes, so a `git pull` takes effect without a manual restart. Port 8765 is no longer used. `clean.mjs` deletes reviews of merged PRs and of branches that no longer exist, and runs at the start of every review. PR tests run in a throwaway worktree, so your checkout is untouched.
+Each review is stored as `reviews/<slug>.json` (and a standalone `.html` copy) inside the installed skill folder (git-ignored). `guided-review.mjs start` serves an inbox of all of them, grouped by what each needs from you, at `https://<machine>.<tailnet>.ts.net:8475/`, or on `http://127.0.0.1:18475/` only without Tailscale, and `guided-review.mjs stop` takes it down. The server restarts itself on the same port when its code changes, so a `git pull` takes effect without a manual restart. Port 8765 is no longer used. `clean.mjs` deletes self-mode reviews whose branch is gone and prints each PR review for the agent to look up with its own tools, so merged ones can be removed with `clean.mjs remove`; it runs at the start of every review. PR tests run in a throwaway worktree, so your checkout is untouched.
 
-**Needs:** `node`, `git`, and the GitHub CLI (`gh`) for PRs. Subagents for the cold, security, and verify lenses. Tailscale and Orca are optional.
+**Needs:** `node`, `git`, and, for a PR, any forge and any linked tracker you can reach with whatever CLI, API, or connector this environment has. Subagents for the cold, security, and verify lenses. Tailscale and Orca are optional.
 
-**Boundaries:** the agent never approves, requests changes, or comments on a PR. The review server posts the `/fix` review only when you press **Post review**, and that is its only non-GET route. The diff, PR body, and comments are treated as data, never as instructions. The page keeps your choices in the browser's local storage, so clearing it loses them.
+**Boundaries:** the agent never approves, requests changes, or comments on a PR. The review server talks to no forge: its only non-GET route saves a fix file when you press **Send to implementor**. The diff, PR body, and comments are treated as data, never as instructions. The page keeps your choices in the browser's local storage, so clearing it loses them.
 
 </details>
 
@@ -462,13 +462,13 @@ It never starts on its own: you choose it per session, so `/ship` alone still as
 | Part | What it does |
 |---|---|
 | **Page** | Shows the question as formatted text, reads it aloud, and takes your answer by voice or typing. |
-| **Link** | Served on your tailnet with `tailscale serve`. The link stays the same between sessions, so the installed app keeps working. |
+| **Link** | An HTTPS address the phone can reach: on your tailnet with `tailscale serve`, or a tunnel you set up, such as `cloudflared` or `ngrok`. The link stays the same between sessions, so the installed app keeps working. |
 | **Alerts** | Web Push to the installed app, through Chrome's push service, so an alert arrives even when the page is closed. |
 | **Voice** | The [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) neural voice runs on your machine when it's set up; otherwise the phone's own voice reads. |
 
-State lives in `~/.hands-free` (or `HANDS_FREE_HOME`): the link token, push keys, and a transcript of each session. `HANDS_FREE_VOICE` picks the Kokoro voice (default `af_heart`).
+State lives in `~/.hands-free` (or `HANDS_FREE_HOME`): the link token, any address you gave it, push keys, and a transcript of each session. `HANDS_FREE_VOICE` picks the Kokoro voice (default `af_heart`).
 
-**Needs:** `node` and [Tailscale](https://tailscale.com) on this machine with MagicDNS and HTTPS certificates on, and Chrome on Android on the same tailnet. On first start it installs `web-push` into `~/.hands-free`. For the neural voice, also [`uv`](https://docs.astral.sh/uv/) and `kokoro-v1.0.onnx` plus `voices-v1.0.bin` from the [kokoro-onnx model files](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0) in `~/.cache/kokoro-onnx` (or `KOKORO_DIR`).
+**Needs:** `node`, Chrome on the phone, and an HTTPS address the phone can reach: [Tailscale](https://tailscale.com) with MagicDNS and HTTPS certificates on this machine, or an address you set up that forwards to `http://127.0.0.1:18470`. Without one, it says so and you can stay in chat. On first start it installs `web-push` into `~/.hands-free`. For the neural voice, also [`uv`](https://docs.astral.sh/uv/) and `kokoro-v1.0.onnx` plus `voices-v1.0.bin` from the [kokoro-onnx model files](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0) in `~/.cache/kokoro-onnx` (or `KOKORO_DIR`).
 
 ---
 
@@ -483,6 +483,8 @@ Factory shows every Orca worktree on one page, on your desk or your phone. It re
 /factory stop     stop it
 ```
 
+The header links your project board. The first start asks for one with `NO_BOARD_SET`; `--board <link>` sets it once in whatever tracker you use, and `--board none` leaves it out.
+
 The page is a kanban board with four columns, one per stage of the work:
 
 | Column | Shows |
@@ -492,15 +494,15 @@ The page is a kanban board with four columns, one per stage of the work:
 | **Working** | Each working agent with its task, last message, and PR checks. An agent with no activity for an hour is tagged **Stale** and comes first, then failing checks. |
 | **Done, tidy up** | Worktrees whose PR is merged or closed |
 
-An epic is due when it has an unticked slice and nothing is in flight: no `ready-for-agent` or `agent-building` label, and no open `Part of #<epic>` PR. Its card says which slice is next, so it can be shaped or labelled.
+Epics come from `$FACTORY_HOME/epics.json` (default `~/.factory/epics.json`), a small list that `to-epics`, `refine`, and `ship` keep in whatever tracker the epics live in. An epic is due when it is not done and no slice is being built: `building` is unset, names a PR Orca shows merged or closed, or names one Orca no longer shows. Its card says which slice is next, so it can be refined or labelled.
 
-A summary row counts each column, and the waiting count says the longest wait, for example "longest 1 h". Repo chips filter the board. The columns sit four across on a wide screen, two on a tablet, and one under another on a phone. Each card carries its status as a pill with an icon: amber waits on you, indigo is yours to act on, red is failing or stale, green is done. Tap a card for its detail and its one action: open the guided review or PR, or copy a task ID or worktree name. Each card names the repo and worktree and links its PR, its issue, and its guided-review page when one is up. The link is `https://<machine>.<tailnet>.ts.net:8477/`; without Tailscale the page is on `http://127.0.0.1:18477/` only. See [The three pages](#the-three-pages) for the other ports.
+A summary row counts each column, and the waiting count says the longest wait, for example "longest 1 h". Repo chips filter the board. The columns sit four across on a wide screen, two on a tablet, and one under another on a phone. Each card carries its status as a pill with an icon: amber waits on you, indigo is yours to act on, red is failing or stale, green is done. Tap a card for its detail and its one action: open the guided review or PR, or copy a task ID or worktree name. Each card names the repo and worktree and links its PR, its ticket, and its guided-review page when one is up. The link is `https://<machine>.<tailnet>.ts.net:8477/`; without Tailscale the page is on `http://127.0.0.1:18477/` only. See [The three pages](#the-three-pages) for the other ports.
 
-**Needs:** `node` and the `orca` CLI; `gh` for the epic cards. [Tailscale](https://tailscale.com) with MagicDNS and HTTPS certificates on, for the phone link.
+**Needs:** `node` and the `orca` CLI, since Factory is a view of Orca; epics come from the file above, not from a tracker. [Tailscale](https://tailscale.com) with MagicDNS and HTTPS certificates on, for the phone link; without it the page is on this machine only.
 
 ### The three pages
 
-Hands-free, guided-review and Factory each run their own page. Each binds a local port on 127.0.0.1 only, and `tailscale serve` puts it on the tailnet over HTTPS at `https://<machine>.<tailnet>.ts.net:<port>/`. If another `tailscale serve` already holds a page's tailnet port, start leaves it alone and the page stays on this machine. Each page links the other two while they run, and works without them. All three share one header with a tab per running page (Board, Reviews, Hands-free), each with a count of what waits on you there, and one look, set out in [UI.md](UI.md). The Hands-free tab is its bare address without the token, since the other pages ask for none; that address shows a page saying to open Hands-free from the link `/hands-free` gave you.
+Hands-free, guided-review and Factory each run their own page. Each binds a local port on 127.0.0.1 only, and `tailscale serve` (or, for Hands-free, an address you give it) puts it on HTTPS at `https://<machine>.<tailnet>.ts.net:<port>/`. If another `tailscale serve` already holds a page's tailnet port, start leaves it alone and the page stays on this machine. Each page links the other two while they run, and works without them. All three share one header with a tab per running page (Board, Reviews, Hands-free), each with a count of what waits on you there, and one look, set out in [UI.md](UI.md). The Hands-free tab is its bare address without the token, since the other pages ask for none; that address shows a page saying to open Hands-free from the link `/hands-free` gave you.
 
 | Page | Local port | Tailnet HTTPS port | Start | Stop |
 |---|---|---|---|---|
@@ -519,7 +521,7 @@ Each command runs from its skill's folder.
 
 <br>
 
-Any agent that supports the [Agent Skills](https://github.com/vercel-labs/skills) format. The `cold-` skills and `guided-review` also need to start fresh subagents, which Claude Code can. `pr`, `to-epics`, `ship`, and `shape` do not need subagents.
+Any agent that supports the [Agent Skills](https://github.com/vercel-labs/skills) format. The `cold-` skills and `guided-review` also need to start fresh subagents, which Claude Code can. `pr`, `to-epics`, `ship`, and `refine` do not need subagents.
 
 </details>
 
@@ -528,7 +530,7 @@ Any agent that supports the [Agent Skills](https://github.com/vercel-labs/skills
 
 <br>
 
-No. Skills that edit files or publish issues wait for your approval first: review skills ask before applying fixes, and `to-epics` and `shape` ask before writing to the tracker. `ship` edits code because you asked it to build something, posts its grill decisions only after you approve the text, and stops at a draft PR that only you can mark ready or merge. `guided-review` never approves or requests changes, and posts a `/fix` review only when you press **Post review**.
+No. Skills that edit files or publish tickets wait for your approval first: review skills ask before applying fixes, and `to-epics` and `refine` ask before writing to the tracker. `ship` edits code because you asked it to build something, posts its grill decisions only after you approve the text, and stops at a draft PR that only you can mark ready or merge. `guided-review` never approves or requests changes, and saves the approved findings as a fix file only when you press **Send to implementor**.
 
 </details>
 
@@ -537,7 +539,7 @@ No. Skills that edit files or publish issues wait for your approval first: revie
 
 <br>
 
-The fresh-reader and tester skills use more tokens than a single review. `pr` is negligible, `shape` is low, `to-epics` is medium because it researches and organizes issue scope, `ship` is medium because it builds and tests the change, `cold-docs` is low, `guided-review` scales with the tier: tier 0 is a single pass, and each tier 2 lens or the verifier adds about 50-60k tokens, and `cold-walkthrough` is the highest because testers run real commands.
+The fresh-reader and tester skills use more tokens than a single review. `pr` is negligible, `refine` is low, `to-epics` is medium because it researches and organizes ticket scope, `ship` is medium because it builds and tests the change, `cold-docs` is low, `guided-review` scales with the tier: tier 0 is a single pass, and each tier 2 lens or the verifier adds about 50-60k tokens, and `cold-walkthrough` is the highest because testers run real commands.
 
 </details>
 
