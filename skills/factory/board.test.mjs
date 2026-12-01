@@ -139,11 +139,11 @@ test("Working puts failed checks first", () => {
   assert.deepEqual(b.working.map((c) => c.worktree), ["bad", "ok"]);
 });
 
-test("the issue link comes from the linked issue, else from the branch number", () => {
+test("the issue link comes from the issue Orca linked, and is never guessed from the branch", () => {
   const linked = board({ worktrees: [wt({ linkedPR: pr(), linkedIssue: { number: 3, url: "https://github.com/me/app/issues/3" } })] });
   assert.equal(linked.review[0].issue.url, "https://github.com/me/app/issues/3");
   const branch = board({ worktrees: [wt({ linkedPR: pr() })] });
-  assert.deepEqual(branch.review[0].issue, { number: 12, url: "https://github.com/me/app/issues/12" });
+  assert.equal(branch.review[0].issue, null);
 });
 
 test("a card links its guided-review page when one exists", () => {
@@ -161,41 +161,36 @@ test("cards carry their state, when it began, the PR's check counts and a stable
   assert.equal(c.key, board({ worktrees: [wt({ linkedPR: pr({ state: "open" }), agents: [agent({ stateStartedAt: 9, paneKey: "p1" })] })] }).working[0].key);
 });
 
-const epic = (over = {}) => ({
-  number: 5, title: "Epic: payoff", url: "https://github.com/me/app/issues/5", repository: { name: "app", nameWithOwner: "me/app" },
-  labels: [{ name: "epic" }], updatedAt: "1970-01-01T00:00:02Z", body: "## Slices\n- [x] **One**\n- [x] **Two**\n- [ ] **Three**\n- [ ] **Four**\n", ...over,
-});
-const dueOf = (epics, prs = []) => board({ epics: { issues: epics, prs } }).reply.filter((c) => c.kind === "epic");
+const epic = (over = {}) => ({ id: "5", title: "Epic: payoff", url: "https://github.com/me/app/issues/5", repo: "app", next: "Slice 3: Three", ...over });
+const dueOf = (epics, worktrees = []) => board({ epics, worktrees }).reply.filter((c) => c.kind === "epic");
 
-test("an epic with an unticked slice and nothing in flight gets a card naming its next slice", () => {
+test("an epic from the epics file with nothing being built gets a card naming its next slice", () => {
   const [c] = dueOf([epic()]);
   assert.equal(c.lane, "reply");
-  assert.equal(c.title, "Slice 3 of #5 is next: shape it, or label it if shaped");
+  assert.equal(c.title, "Slice 3: Three of #5 is next: refine it, or build it if refined");
   assert.equal(c.repo, "app");
-  assert.deepEqual(c.issue, { number: 5, url: "https://github.com/me/app/issues/5" });
+  assert.deepEqual(c.issue, { number: "5", url: "https://github.com/me/app/issues/5" });
   assert.equal(c.since, null);
+  assert.equal(dueOf([epic({ id: "PROJ-12", next: undefined })])[0].title, "The next slice of PROJ-12 is next: refine it, or build it if refined");
 });
 
 test("an epic card neither jumps the wait order nor sets the lead's longest wait", () => {
   const now = 3 * 86400000;
-  const b = board({ now, epics: { issues: [epic()], prs: [] }, worktrees: [wt({ agents: [agent({ state: "blocked", stateStartedAt: now - 10 * 60000 })] })] });
+  const b = board({ now, epics: [epic()], worktrees: [wt({ agents: [agent({ state: "blocked", stateStartedAt: now - 10 * 60000 })] })] });
   assert.deepEqual(b.reply.map((c) => c.kind), ["agent", "epic"]);
   assert.match(render(b, { now }), /class="fy-stat wait"[\s\S]*longest 10 min/);
 });
 
-test("an epic labelled ready-for-agent or agent-building gets no card", () => {
-  for (const name of ["agent-building", "ready-for-agent"]) assert.equal(dueOf([epic({ labels: [{ name: "epic" }, { name }] })]).length, 0, name);
+test("an epic being built gets no card until Orca shows its PR merged, closed, or gone", () => {
+  const url = "https://example.com/me/app/pull/9";
+  assert.equal(dueOf([epic({ building: true })]).length, 0, "a build without a PR yet");
+  for (const state of ["open", "draft"]) assert.equal(dueOf([epic({ building: url })], [wt({ linkedPR: pr({ url, state }) })]).length, 0, state);
+  for (const state of ["merged", "closed"]) assert.equal(dueOf([epic({ building: url })], [wt({ linkedPR: pr({ url, state }) })]).length, 1, state);
+  assert.equal(dueOf([epic({ building: url })]).length, 1, "its worktree is gone");
 });
 
-test("an epic with an open Part of #<epic> PR in the same repo gets no card", () => {
-  const pr = (repo, body) => ({ number: 9, body, repository: { name: repo.split("/")[1], nameWithOwner: repo } });
-  assert.equal(dueOf([epic()], [pr("me/app", "Part of #5\n\n## Summary")]).length, 0);
-  assert.equal(dueOf([epic()], [pr("me/site", "Part of #5")]).length, 1, "another repo's #5");
-  assert.equal(dueOf([epic()], [pr("me/app", "Part of #52")]).length, 1, "a different epic");
-});
-
-test("an epic with every slice ticked, or no slices, gets no card", () => {
-  assert.equal(dueOf([epic({ body: "- [x] One\n- [X] Two" }), epic({ number: 6, body: "## Outcome\nNo list." })]).length, 0);
+test("a done epic, or an entry without an id, gets no card", () => {
+  assert.equal(dueOf([epic({ done: true }), { title: "no id" }]).length, 0);
 });
 
 test("a working agent idle for 60 minutes or more is stale, and stale agents come first", () => {
@@ -302,7 +297,7 @@ test("each card opens a detail with one action that only links or copies", () =>
 });
 
 test("render escapes what agents wrote and links PR, issue and review", () => {
-  const b = board({ worktrees: [wt({ linkedPR: pr({ state: "open" }), agents: [agent({ lastAssistantMessage: "<script>x</script>" })] })], reviewPage: () => "https://h.t.ts.net:8475/#r" });
+  const b = board({ worktrees: [wt({ linkedPR: pr({ state: "open" }), linkedIssue: { number: 12, url: "https://github.com/me/app/issues/12" }, agents: [agent({ lastAssistantMessage: "<script>x</script>" })] })], reviewPage: () => "https://h.t.ts.net:8475/#r" });
   const html = render(b);
   assert.doesNotMatch(html, /<script>x/);
   assert.match(html, /&#60;script&#62;x/);
@@ -334,8 +329,8 @@ test("render filters to one repo, keeping a chip per repo with a dot where someo
 });
 
 test("render shows a due epic's card with a link to the epic", () => {
-  const html = render(board({ epics: { issues: [epic()], prs: [] } }), { now: 0 });
-  assert.match(html, /<button[^>]*class="fy-card callout"[\s\S]*?Slice 3 of #5 is next[\s\S]*?<span class="fy-pill act"><svg class="ic"[^>]*><use href="#i-list-checks"\/><\/svg>Next slice/);
+  const html = render(board({ epics: [epic()] }), { now: 0 });
+  assert.match(html, /<button[^>]*class="fy-card callout"[\s\S]*?Slice 3: Three of #5 is next[\s\S]*?<span class="fy-pill act"><svg class="ic"[^>]*><use href="#i-list-checks"\/><\/svg>Next slice/);
   assert.match(html, /class="fy-btn primary" href="https:\/\/github.com\/me\/app\/issues\/5">Open epic #5/);
 });
 

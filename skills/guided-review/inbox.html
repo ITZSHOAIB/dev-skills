@@ -134,16 +134,16 @@ const $=id=>document.getElementById(id),inbox=$("inbox"),frame=$("frame");
 const wide=matchMedia("(min-width: 820px)");
 const esc=t=>String(t??"").replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const ic=n=>`<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
-const GROUPS=[["needs","Needs you","hand"],["again","Re-review ready","rotate-ccw"],["post","Ready to post","send"],["fixing","Fixing","wrench"],["done","Done","circle-check"]];
+const GROUPS=[["needs","Needs you","hand"],["again","Re-review ready","rotate-ccw"],["post","Ready to send","send"],["fixing","Fixing","wrench"],["done","Done","circle-check"]];
 const plural=(n,w)=>`${n} ${w}${n===1?"":"s"}`;
 function state(r){
   let S={};try{S=JSON.parse(localStorage.getItem(r.store)||"{}")}catch{}
   const d=r.findings.map(f=>(S.f&&S.f[f.key]&&S.f[f.key].d)||""),ok=d.filter(x=>x==="approve").length,left=d.filter(x=>!x).length;
-  // Posted for this head commit: the implementor has it. Posted for an older one: this is the next round.
-  if(S.posted&&S.posted.sha===r.sha)return["fixing","Posted"];
+  // Sent for this head commit: the implementor has it. Sent for an older one: this is the next round.
+  if(S.sent&&S.sent.sha===r.sha)return["fixing","Sent"];
   if(!r.findings.length)return["done","No findings"];
   if(!left)return ok?["post",`${ok} approved`]:["done","All dismissed"];
-  const again=!!S.posted||(r.mode==="self"&&r.round>1);
+  const again=!!S.sent||(r.mode==="self"&&r.round>1);
   return[again?"again":"needs",left<r.findings.length?`${left} of ${r.findings.length} left`:plural(r.findings.length,"finding")];
 }
 function item(r,note){

@@ -12,7 +12,7 @@ metadata:
 Use this template for writing the PR body:
 
 ```markdown
-Closes #<issue> <!-- or "Part of #<epic>"; omit if there is no issue -->
+Closes <ticket> <!-- or "Part of <epic>", in the form your tracker links; omit if there is no ticket -->
 
 ## Summary
 
