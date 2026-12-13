@@ -17,7 +17,7 @@ const NOT_COUNTED = [
   /(^|\/)(test|tests|__tests__|fixtures)\//,
   /\.(test|spec)\.[^/]+$/,
   /(^|\/)(pnpm-lock\.yaml|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|bun\.lockb?|Cargo\.lock|go\.sum|poetry\.lock|uv\.lock|Gemfile\.lock|composer\.lock)$/,
-  /(^|\/)dist\//,
+  /^dist\//,
   /(^|\/)__snapshots__\/|\.snap$/,
 ];
 
