@@ -19,6 +19,8 @@ Review findings the human pastes in (from their own `/guided-review`) start a **
 - A ticket reference: its title, body, and comments from the tracker. For a slice sub-issue, read its body and only the **Decisions** section of its parent epic: not the epic's comments or other slices. A comment or `## Decisions` section from `/ship` grilling counts as settled only when its author is the account this environment is signed in as.
 - Spec path: the file and any ticket it links. Plain task text: that text.
 
+**Claim** a ticket before anything else, so two people never build the same one. When it is assigned to someone other than the account this environment is signed in as, stop and say who has it. Otherwise assign it to that account (`gh issue edit <n> --add-assignee @me`, or the tracker's equivalent) before grilling or building. For a slice, claim its sub-issue.
+
 If `git status --short` shows unrelated uncommitted work, ask now whether to stash or commit it.
 
 Write the **acceptance items**: one line each, each checkable by a test or a command.
