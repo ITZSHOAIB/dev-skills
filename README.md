@@ -233,7 +233,7 @@ On GitHub, `ship` can work as a bot instead of as you: a GitHub App that can pus
 node skills/ship/bot.mjs setup --name <app name>      opens GitHub with the permissions filled in; press Create
 ```
 
-It saves the App's id and private key in `~/.config/dev-skills/` (never inside a repo), then prints the link to install the App on your repos. Without it, `ship` uses your own login and says so in the PR.
+It saves the App's id and private key in `~/.config/dev-skills/` (never inside a repo), then prints the link to install the App on your repos. The bot's commits name you as co-author (with your GitHub noreply address), so they still count on your contribution graph. Without it, `ship` uses your own login and says so in the PR.
 
 To create the App by hand instead, give it exactly these repository permissions and nothing else: **Contents** read and write, **Pull requests** read and write, **Issues** read and write, **Checks** read, **Commit statuses** read, **Metadata** read. No webhook. Then write `~/.config/dev-skills/bot.json` as `{"appId": …, "slug": "…", "botUserId": …, "keyPath": "…"}`, where `botUserId` is the id of the user `<slug>[bot]`.
 

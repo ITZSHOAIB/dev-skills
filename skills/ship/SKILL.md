@@ -14,7 +14,7 @@ The **tracker** is wherever the work is written down (GitHub or GitLab issues, J
 
 When `node <skill dir>/bot.mjs identity` prints an author line, the bot is configured: a GitHub App with no admin and no bypass, so it can open PRs but never merge them. Then every write to the forge and tracker goes out as the bot, one command at a time, and nothing is stored in git config or a credential store:
 
-- Commit with `git -c user.name="<name>" -c user.email="<email>" commit …`, from the author line.
+- Commit with `git -c user.name="<name>" -c user.email="<email>" commit …`, from the author line, and end each message with `Co-authored-by: <human's name> <id>+<login>@users.noreply.github.com`, taken from `gh api user` signed in as the human, so the work still counts on their contribution graph. Use the noreply address, never their real email.
 - Before pushing, run `node <skill dir>/bot.mjs token --repo <owner/repo>` once; the token lasts an hour. Push with `git -c http.https://github.com/.extraheader="AUTHORIZATION: basic <base64 of x-access-token:<token>>" push …`.
 - Run each forge or tracker command (opening the PR, posting the grilling comment, marking ready, watching checks) with `GH_TOKEN=<token>`.
 
