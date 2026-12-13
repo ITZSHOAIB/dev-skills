@@ -67,8 +67,8 @@ Refine one slice at a time, the next one to build; later slices stay rough until
 
 1. Take the first unfinished slice (an unticked checklist item or an open child ticket), or the one the human names. Read the merged PRs that are part of the epic and the code they changed, and check the slice still fits: its scope, its order, and what it must prove.
 2. Size it to **one PR** a reviewer can read in about 15 minutes, green and shippable on its own. When it is bigger, split it and number the parts.
-3. Draft a comment headed `_From /refine: slice <N>_` and `## Slice <N>: <title>`, with the Problem, Acceptance, and Open decisions sections from Draft. Add Reproduce only for a bug. When the tracker models slices as child tickets, the draft is that ticket's body instead.
-4. When the slice's title, scope, or order changed, draft the new checklist lines for the epic too.
+3. Draft a comment headed `_From /refine: slice <N>_` and `## Slice <N>: <title>`, with the Problem, Acceptance, and Open decisions sections from Draft. Add Reproduce only for a bug. Restate none of the epic's decisions; when the slice changes one, draft the edit to the epic's Decisions section instead, so the epic stays the one list of decisions in force. When the tracker models slices as child tickets, the draft is that ticket's body instead.
+4. When the slice's title, scope, or order changed, draft the new checklist lines for the epic too. When a slice is dropped or replaced, draft a first line for each of its comments: `> **Superseded** by <ref>: <one line why>.`
 
 Done when every acceptance item is checkable and the slice is one PR.
 
