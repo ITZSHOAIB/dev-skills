@@ -6,7 +6,7 @@ description: Moved into guided-review. /cold-review <ref> now runs /guided-revie
 
 # Cold review
 
-Cold review is now the self mode of `guided-review`: the same cold read, Standards check, and human-approved fix loop, with the guided-review page for decisions.
+Cold review is now the self mode of `guided-review`: the same cold read, Standards check, and human-approved fix loop, with the findings in chat and the fixes you pick applied here.
 
 Find `guided-review/SKILL.md` beside this skill's folder, read it, and follow it with the same arguments. A git ref selects self mode.
 
