@@ -16,8 +16,6 @@
   <a href="#guided-review">Guided Review</a> &ensp;·&ensp;
   <a href="#cold-docs">Cold Docs</a> &ensp;·&ensp;
   <a href="#cold-walkthrough">Cold Walkthrough</a> &ensp;·&ensp;
-  <a href="#hands-free">Hands-free</a> &ensp;·&ensp;
-  <a href="#factory">Factory</a> &ensp;·&ensp;
   <a href="#faq">FAQ</a>
 </p>
 
@@ -98,8 +96,6 @@ The skills choose no models. Each setting lives with whatever already owns it:
 | **Review someone else's PR** and want to make the calls yourself | [Guided Review](#guided-review) | `/guided-review <PR URL>` |
 | **Change docs**, or wonder if they make sense to a newcomer | [Cold Docs](#cold-docs) | `/cold-docs <docs URL or folder>` |
 | **Cut a release**, or change install, scaffolding, the CLI or its errors | [Cold Walkthrough](#cold-walkthrough) | `/cold-walkthrough <docs URL or package>` |
-| **Step away from the desk** and answer the agent's questions by voice | [Hands-free](#hands-free) | `/hands-free`, then `/ship #42` |
-| **See what's running where** in Orca, and what needs you | [Factory](#factory) | `/factory` |
 
 ---
 
@@ -145,8 +141,6 @@ The goldfish sees the code, the docs, or the product, and nothing about why they
 | [`guided-review`](#guided-review) | A PR or your branch | Read; findings in chat; fixes your branch with approval | Low to high, by tier | Reviewing any PR, or before merging your own |
 | [`cold-docs`](#cold-docs) | Documentation | Read | Low | On any docs change |
 | [`cold-walkthrough`](#cold-walkthrough) | A whole product | Read and run | High | Before a release |
-| [`hands-free`](#hands-free) | Any task that asks you things | Runs a local page, on your tailnet or an address you give it | Minimal | When you're away from the screen but can talk |
-| [`factory`](#factory) | Your Orca workspaces | Read only; runs a local page, on your tailnet or this machine | Minimal | When several agents run at once |
 
 ---
 
@@ -460,75 +454,6 @@ flowchart LR
 
 ---
 
-## Hands-free
-
-> Answer your agent from your phone, out loud.
-
-Hands-free moves a session's questions from the chat to a page on your phone. The agent reads each question aloud with its recommendation; you tap the mic and answer, or type. Questions from a second session wait their turn, labelled with the task that asks. With the page closed, an alert buzzes for each new question.
-
-```text
-/hands-free                                then /ship #42 as the next message
-/hands-free                                as your reply to a question ship asked in chat
-/hands-free grill me on the cache design   any task that doesn't need another slash command
-```
-
-It never starts on its own: you choose it per session, so `/ship` alone still asks in chat. It changes only where questions go, not what gets asked. Approvals come to the phone as well, such as the decisions comment `ship` wants to post. Say "back to chat" to stop.
-
-| Part | What it does |
-|---|---|
-| **Page** | Shows the question as formatted text, reads it aloud, and takes your answer by voice or typing. |
-| **Link** | An HTTPS address the phone can reach: on your tailnet with `tailscale serve`, or a tunnel you set up, such as `cloudflared` or `ngrok`. The link stays the same between sessions, so the installed app keeps working. |
-| **Alerts** | Web Push to the installed app, through Chrome's push service, so an alert arrives even when the page is closed. |
-| **Voice** | The [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) neural voice runs on your machine when it's set up; otherwise the phone's own voice reads. |
-
-State lives in `~/.hands-free` (or `HANDS_FREE_HOME`): the link token, any address you gave it, push keys, and a transcript of each session. `HANDS_FREE_VOICE` picks the Kokoro voice (default `af_heart`).
-
-**Needs:** `node`, Chrome on the phone, and an HTTPS address the phone can reach: [Tailscale](https://tailscale.com) with MagicDNS and HTTPS certificates on this machine, or an address you set up that forwards to `http://127.0.0.1:18470`. Without one, it says so and you can stay in chat. On first start it installs `web-push` into `~/.hands-free`. For the neural voice, also [`uv`](https://docs.astral.sh/uv/) and `kokoro-v1.0.onnx` plus `voices-v1.0.bin` from the [kokoro-onnx model files](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0) in `~/.cache/kokoro-onnx` (or `KOKORO_DIR`).
-
----
-
-## Factory
-
-> One page for every Orca worktree: what's running, and what needs you.
-
-Factory shows every Orca worktree on one page, on your desk or your phone. It reads Orca afresh on each request, refreshes every 10 seconds, and only reads: the server answers GET and nothing else. When its code changes, after a `git pull` say, the server restarts itself on the same port.
-
-```text
-/factory          start it, or get the link to the one already running
-/factory stop     stop it
-```
-
-The header links your project board. The first start asks for one with `NO_BOARD_SET`; `--board <link>` sets it once in whatever tracker you use, and `--board none` leaves it out.
-
-The page is a kanban board with four columns, one per stage of the work:
-
-| Column | Shows |
-|---|---|
-| **Waiting on you** | An agent waiting on input, an unanswered worker question, a hands-free question waiting, an epic whose next slice is due. The question is the headline, and the item that has waited longest comes first. |
-| **Ready for review** | A draft PR with all checks passed |
-| **Working** | Each working agent with its task, last message, and PR checks. An agent with no activity for an hour is tagged **Stale** and comes first, then failing checks. |
-| **Done, tidy up** | Worktrees whose PR is merged or closed |
-
-Epics come from `$FACTORY_HOME/epics.json` (default `~/.factory/epics.json`), a small list that `to-epics`, `refine`, and `ship` keep in whatever tracker the epics live in. An epic is due when it is not done and no slice is being built: `building` is unset, names a PR Orca shows merged or closed, or names one Orca no longer shows. Its card says which slice is next, so it can be refined or labelled.
-
-A summary row counts each column, and the waiting count says the longest wait, for example "longest 1 h". Repo chips filter the board. The columns sit four across on a wide screen, two on a tablet, and one under another on a phone. Each card carries its status as a pill with an icon: amber waits on you, indigo is yours to act on, red is failing or stale, green is done. Tap a card for its detail and its one action: open the guided review or PR, or copy a task ID or worktree name. Each card names the repo and worktree and links its PR, its ticket, and its guided-review page when one is up. The link is `https://<machine>.<tailnet>.ts.net:8477/`; without Tailscale the page is on `http://127.0.0.1:18477/` only. See [The three pages](#the-three-pages) for the other ports.
-
-**Needs:** `node` and the `orca` CLI, since Factory is a view of Orca; epics come from the file above, not from a tracker. [Tailscale](https://tailscale.com) with MagicDNS and HTTPS certificates on, for the phone link; without it the page is on this machine only.
-
-### The three pages
-
-Hands-free, guided-review and Factory each run their own page. Each binds a local port on 127.0.0.1 only, and `tailscale serve` (or, for Hands-free, an address you give it) puts it on HTTPS at `https://<machine>.<tailnet>.ts.net:<port>/`. If another `tailscale serve` already holds a page's tailnet port, start leaves it alone and the page stays on this machine. Each page links the other two while they run, and works without them. All three share one header with a tab per running page (Board, Reviews, Hands-free), each with a count of what waits on you there, and one look, set out in [UI.md](UI.md). The Hands-free tab is its bare address without the token, since the other pages ask for none; that address shows a page saying to open Hands-free from the link `/hands-free` gave you.
-
-| Page | Local port | Tailnet HTTPS port | Start | Stop |
-|---|---|---|---|---|
-| Hands-free | 18470 | 8470 | `node live.mjs start` (`/hands-free`) | `node live.mjs stop` |
-| Guided review | 18475 | 8475 | `node guided-review.mjs start` (no longer started by `/guided-review`; being removed) | `node guided-review.mjs stop` |
-| Factory | 18477 | 8477 | `node factory.mjs start` (`/factory`) | `node factory.mjs stop` (`/factory stop`) |
-
-Each command runs from its skill's folder.
-
----
-
 ## FAQ
 
 <details>
@@ -555,8 +480,6 @@ No. Skills that edit files or publish tickets wait for your approval first: revi
 <br>
 
 The fresh-reader and tester skills use more tokens than a single review. `pr` is negligible, `refine` is low, `to-epics` is medium because it researches and organizes ticket scope, `ship` is medium to high because it builds and tests the change and reviews it for up to 3 rounds, `cold-docs` is low, `guided-review` scales with the tier: tier 0 is a single pass, and each tier 2 lens or the verifier adds about 50-60k tokens, and `cold-walkthrough` is the highest because testers run real commands. After the first round, the cold skills send one fresh reader or tester, not two.
-
-Waiting on you costs nothing where the agent can run a command in the background and be woken when it ends, as Claude Code can: hands-free's wait for an answer runs that way. Elsewhere the agent checks back every 4 minutes, and each check is a turn. Hands-free's page and Factory's board run as plain Node and use no model tokens.
 
 </details>
 

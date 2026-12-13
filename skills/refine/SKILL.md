@@ -72,4 +72,4 @@ Refine one slice at a time, the next one to build; later slices stay rough until
 
 Done when every acceptance item is checkable and the slice is one PR.
 
-Post as in step 5: the sub-issue (or fallback comment), and the epic's changed lines. When the human says to build it, mark it ready the way the tracker shows that (a `ready-for-agent` label, a status), if the project has such a marker. If Factory's epics file exists (`$FACTORY_HOME/epics.json`, default `~/.factory/epics.json`), set this epic's `next` to `Slice <N>: <title>` there. Report the link and suggest `/ship <epic> slice <N>`.
+Post as in step 5: the sub-issue (or fallback comment), and the epic's changed lines. Report the link and suggest `/ship <sub-issue>`, or `/ship <epic> slice <N>` when the slice is a fallback comment.
