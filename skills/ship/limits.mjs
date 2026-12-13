@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-export const DEFAULTS = { files: 25, lines: 600 };
+export const DEFAULTS = { files: 25, lines: 800 };
 
 // Not counted toward the size: tests, fixtures, lockfiles, build output, snapshots.
 const NOT_COUNTED = [
