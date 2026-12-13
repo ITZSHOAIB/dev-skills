@@ -4,7 +4,7 @@ import { createVerify, generateKeyPairSync } from "node:crypto";
 import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { completeSetup, identity, installationToken, loadConfig, manifest, mintJwt, setupServer } from "./bot.mjs";
+import { completeSetup, ensureBotUserId, identity, installationToken, loadConfig, manifest, mintJwt, setupServer } from "./bot.mjs";
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const pem = privateKey.export({ type: "pkcs8", format: "pem" });
@@ -26,7 +26,7 @@ function fakeApi(routes) {
   const calls = [];
   const fetch = async (url, init = {}) => {
     const key = `${init.method ?? "GET"} ${new URL(url).pathname}`;
-    calls.push({ key, headers: init.headers ?? {} });
+    calls.push({ key, headers: init.headers ?? {}, body: init.body ? JSON.parse(init.body) : undefined });
     const [status, body] = routes[key] ?? [404, { message: "Not Found" }];
     return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   };
@@ -111,7 +111,7 @@ test("setup turns GitHub's code into bot.json and a private key only the owner c
     "POST /app-manifests/abc/conversions": [201, { id: 123, slug: "acme-ship", pem }],
     "GET /users/acme-ship[bot]": [200, { id: 456 }],
   });
-  const config = await completeSetup({ code: "abc", dir, fetch: api.fetch });
+  const config = await completeSetup({ code: "abc", dir, fetch: api.fetch, insideRepo: outsideRepo });
   assert.deepEqual(config, { appId: 123, slug: "acme-ship", botUserId: 456, keyPath: join(dir, "acme-ship.pem") });
   assert.deepEqual(JSON.parse(readFileSync(join(dir, "bot.json"), "utf8")), config);
   assert.equal(readFileSync(config.keyPath, "utf8"), pem);
@@ -139,4 +139,37 @@ test("the setup page posts the manifest to GitHub, and rejects a callback with t
   } finally {
     server.close();
   }
+});
+
+test("setup keeps the private key when the bot user lookup fails, since GitHub returns it only once", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "bot-setup-"));
+  const api = fakeApi({ "POST /app-manifests/abc/conversions": [201, { id: 123, slug: "acme-ship", pem }] });
+  await assert.rejects(
+    completeSetup({ code: "abc", dir, fetch: api.fetch, insideRepo: outsideRepo, retryMs: 0 }),
+    /key is saved/,
+  );
+  assert.equal(readFileSync(join(dir, "acme-ship.pem"), "utf8"), pem);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, "bot.json"), "utf8")), {
+    appId: 123,
+    slug: "acme-ship",
+    keyPath: join(dir, "acme-ship.pem"),
+  });
+});
+
+test("a config without the bot user id gets it on the next call, and keeps it", async () => {
+  const dir = configDir({ botUserId: undefined });
+  const api = fakeApi({ "GET /users/acme-ship[bot]": [200, { id: 456 }] });
+  const config = await ensureBotUserId({ dir, fetch: api.fetch, insideRepo: outsideRepo });
+  assert.equal(config.botUserId, 456);
+  assert.equal(JSON.parse(readFileSync(join(dir, "bot.json"), "utf8")).botUserId, 456);
+});
+
+test("setup refuses a config folder inside a git work tree before it calls GitHub", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "bot-setup-"));
+  const api = fakeApi({});
+  await assert.rejects(
+    completeSetup({ code: "abc", dir, fetch: api.fetch, insideRepo: () => true }),
+    /inside a git work tree/,
+  );
+  assert.equal(api.calls.length, 0);
 });

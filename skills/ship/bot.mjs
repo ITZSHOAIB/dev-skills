@@ -78,7 +78,11 @@ export async function installationToken({ repo, dir, fetch: fetchImpl = fetch, i
     );
   }
   if (installation.status !== 200) throw new Error(`GitHub answered ${installation.status} for ${repo}'s installation.`);
-  const token = await api(fetchImpl, "POST", `/app/installations/${installation.data.id}/access_tokens`, { auth });
+  // Scoped to this one repo, so a leaked token reaches nothing else the App is installed on.
+  const token = await api(fetchImpl, "POST", `/app/installations/${installation.data.id}/access_tokens`, {
+    auth,
+    body: JSON.stringify({ repositories: [repo.split("/")[1]] }),
+  });
   if (token.status !== 201) throw new Error(`GitHub answered ${token.status} when minting a token for ${repo}.`);
   return token.data.token;
 }
@@ -99,18 +103,66 @@ export function manifest({ name, redirectUrl }) {
   };
 }
 
-/** Turns the code GitHub returns after the App is created into bot.json and its private key. */
-export async function completeSetup({ code, dir = CONFIG_DIR, fetch: fetchImpl = fetch }) {
+/** Refuses a config folder inside a git work tree, before anything is created there. */
+export function assertOutsideRepo(dir = CONFIG_DIR, insideRepo = insideWorkTree) {
+  if (insideRepo(path.join(dir, "key.pem"))) {
+    throw new Error(`${dir} is inside a git work tree; the bot's private key must be kept out of every repo.`);
+  }
+}
+
+const saveConfig = (dir, config) => fs.writeFileSync(path.join(dir, "bot.json"), `${JSON.stringify(config, null, 2)}\n`);
+
+/** The id of the `<slug>[bot]` user, which the bot's commit email needs. A brand-new bot can take a moment to appear. */
+async function lookupBotUser(fetchImpl, slug, retryMs) {
+  let status;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await new Promise((resolve) => setTimeout(resolve, retryMs));
+    const user = await api(fetchImpl, "GET", `/users/${slug}[bot]`);
+    if (user.status === 200) return user.data.id;
+    status = user.status;
+  }
+  throw new Error(`GitHub answered ${status} for ${slug}[bot].`);
+}
+
+/**
+ * Turns the code GitHub returns after the App is created into bot.json and its private key.
+ * GitHub hands the key over only once, so it is written before anything else can fail.
+ */
+export async function completeSetup({
+  code,
+  dir = CONFIG_DIR,
+  fetch: fetchImpl = fetch,
+  insideRepo = insideWorkTree,
+  retryMs = 2000,
+}) {
+  assertOutsideRepo(dir, insideRepo);
   const created = await api(fetchImpl, "POST", `/app-manifests/${encodeURIComponent(code)}/conversions`);
   if (created.status !== 201) throw new Error(`GitHub answered ${created.status} when creating the App.`);
   const { id, slug, pem } = created.data;
-  const botUser = await api(fetchImpl, "GET", `/users/${slug}[bot]`);
-  if (botUser.status !== 200) throw new Error(`GitHub answered ${botUser.status} for ${slug}[bot].`);
 
   fs.mkdirSync(dir, { recursive: true });
-  const config = { appId: id, slug, botUserId: botUser.data.id, keyPath: path.join(dir, `${slug}.pem`) };
+  const config = { appId: id, slug, keyPath: path.join(dir, `${slug}.pem`) };
   fs.writeFileSync(config.keyPath, pem, { mode: 0o600 });
-  fs.writeFileSync(path.join(dir, "bot.json"), `${JSON.stringify(config, null, 2)}\n`);
+  saveConfig(dir, config);
+
+  try {
+    config.botUserId = await lookupBotUser(fetchImpl, slug, retryMs);
+  } catch (error) {
+    throw new Error(
+      `${slug} was created and its key is saved at ${config.keyPath}, but ${error.message} ` +
+        "Run `node bot.mjs identity` later to finish.",
+    );
+  }
+  saveConfig(dir, config);
+  return config;
+}
+
+/** The config with the bot user id, looked up and kept when an interrupted setup left it out. */
+export async function ensureBotUserId({ dir = CONFIG_DIR, fetch: fetchImpl = fetch, insideRepo, retryMs = 2000 } = {}) {
+  const config = loadConfig({ dir, insideRepo });
+  if (config.botUserId) return config;
+  config.botUserId = await lookupBotUser(fetchImpl, config.slug, retryMs);
+  saveConfig(dir, config);
   return config;
 }
 
@@ -158,10 +210,11 @@ async function main([cmd, ...args]) {
     if (!repo) throw new Error("Usage: node bot.mjs token --repo <owner/repo>");
     console.log(await installationToken({ repo }));
   } else if (cmd === "identity") {
-    console.log(identity(loadConfig()));
+    console.log(identity(await ensureBotUserId()));
   } else if (cmd === "setup") {
     const name = flag("name");
     if (!name) throw new Error("Usage: node bot.mjs setup --name <app name> [--org <org>] [--port <n> --url <public url>]");
+    assertOutsideRepo();
     let server;
     const code = await new Promise((resolve) => {
       const publicUrl = flag("url");
