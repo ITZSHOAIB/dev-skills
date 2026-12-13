@@ -13,6 +13,14 @@
   <img src="https://img.shields.io/badge/works%20with-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20OpenCode-f59e0b.svg?style=flat-square" alt="Works with Claude Code, Codex and OpenCode">
 </p>
 
+<p align="center"><b><a href="#quick-start">Quick start</a></b> · <a href="#the-skills">Skills</a> · <a href="#the-kitchen-line">The kitchen line</a> · <a href="#house-rules">House rules</a></p>
+
+<p align="center">
+  <img src="assets/ship-demo.gif" alt="A /ship run: claim ticket #7, six grill questions answered with 'yes to all', two tests fail first, the code is cooked, 28 unit and 4 end-to-end tests pass, the gate says ok, a draft PR, a clean review round on another model, and PR #23 is ready for the human to merge." width="820">
+  <br>
+  <sub>One real <code>/ship</code> run, condensed: <a href="https://github.com/ITZSHOAIB/to-mcp-app/pull/23">to-mcp-app#7 → PR #23</a>. You speak twice: at the grill and at the pass.</sub>
+</p>
+
 ## Quick start
 
 ```sh
