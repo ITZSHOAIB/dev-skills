@@ -83,7 +83,6 @@ The skills choose no models. Each setting lives with whatever already owns it:
 | Model of the subagents the skills start | Your agent's subagent settings, such as `CLAUDE_CODE_SUBAGENT_MODEL` in Claude Code |
 | The reviewer `ship` opens in Orca | `SHIP_REVIEWER="<agent> [model]"`, such as `claude claude-sonnet-5-5`; unset, the same agent |
 | Check commands, labels, changesets, docs rules | The project's `AGENTS.md` (or `CLAUDE.md`, `GEMINI.md`, `CONTRIBUTING.md`) |
-| The identity `ship` pushes and opens PRs as | `~/.config/dev-skills/bot.json`, written by `node skills/ship/bot.mjs setup`; unset, your own login ([bot identity](#bot-identity)) |
 
 ---
 
@@ -225,17 +224,20 @@ Started on a fix file from [`guided-review`](#guided-review), or on a `/fix` rev
 
 **Needs:** `git` with push access and a forge you can reach with whatever CLI, API, or connector this environment has (GitHub, GitLab, Bitbucket, Azure DevOps, …). [`pr`](#pr) when installed; otherwise its sections are inlined. Matt Pocock's [`grilling`](https://github.com/mattpocock/skills) for the grill step, or a one-question-at-a-time fallback. Orca is optional.
 
-### Bot identity
+### Merge gate
 
-On GitHub, `ship` can work as a bot instead of as you: a GitHub App that can push branches, open PRs and comment, but has no admin rights, so it cannot merge, bypass branch rules, or change CI workflows. You approve and merge its PRs yourself, so a "1 approval" rule works without bypassing it. Set it up once:
+`ship` never merges: you review and merge every PR. The skill says so, but a prompt is a request, so in Claude Code also deny the commands in `~/.claude/settings.json`, and the harness blocks them before they run:
 
-```text
-node skills/ship/bot.mjs setup --name <app name>      opens GitHub with the permissions filled in; press Create
+```json
+{ "permissions": { "deny": [
+  "Bash(gh pr merge*)", "Bash(gh api *pulls/*/merge*)",
+  "Bash(git push * main)", "Bash(git push * main *)", "Bash(git push *:main)", "Bash(git push *:main *)"
+] } }
 ```
 
-It saves the App's id and private key in `~/.config/dev-skills/` (never inside a repo), then prints the link to install the App on your repos. The bot's commits name you as co-author (with your GitHub noreply address), so they still count on your contribution graph. Without it, `ship` uses your own login and says so in the PR.
+Add the same patterns as `PowerShell(…)` on Windows. Patterns match `main` as a whole word, so a branch like `feat/domain` still pushes.
 
-To create the App by hand instead, give it exactly these repository permissions and nothing else: **Contents** read and write, **Pull requests** read and write, **Issues** read and write, **Checks** read, **Commit statuses** read, **Metadata** read. No webhook. Then write `~/.config/dev-skills/bot.json` as `{"appId": …, "slug": "…", "botUserId": …, "keyPath": "…"}`, where `botUserId` is the id of the user `<slug>[bot]`.
+Keep an approval rule if you want one. GitHub doesn't let you approve your own PR, so you merge with an admin bypass; the deny rules keep that bypass yours alone.
 
 ### Hard limits
 
