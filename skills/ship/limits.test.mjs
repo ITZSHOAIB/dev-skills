@@ -61,6 +61,7 @@ test("tests, fixtures, lockfiles, dist, snapshots and generated files do not cou
     "pnpm-lock.yaml": lines(700),
     "package-lock.json": lines(700),
     "dist/out.js": lines(700),
+    "packages/app/dist/out.js": lines(700),
     "src/__snapshots__/a.snap": lines(700),
     "src/gen.js": lines(700),
     ".gitattributes": "src/gen.js linguist-generated=true\n",
