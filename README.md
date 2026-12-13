@@ -229,8 +229,13 @@ Started on a fix file from [`guided-review`](#guided-review), or on a `/fix` rev
 `ship` never merges: you review and merge every PR. The skill says so, but a prompt is a request, so in Claude Code also deny the commands in `~/.claude/settings.json`, and the harness blocks them before they run:
 
 ```json
-{ "permissions": { "deny": ["Bash(gh pr merge:*)", "Bash(gh api:*merge*)", "Bash(git push:*main*)", "Bash(git push:*master*)"] } }
+{ "permissions": { "deny": [
+  "Bash(gh pr merge*)", "Bash(gh api *pulls/*/merge*)",
+  "Bash(git push * main)", "Bash(git push * main *)", "Bash(git push *:main)", "Bash(git push *:main *)"
+] } }
 ```
+
+Add the same patterns as `PowerShell(…)` on Windows. Patterns match `main` as a whole word, so a branch like `feat/domain` still pushes.
 
 On a solo repo, require a PR and your checks, but not an approval: GitHub doesn't let you approve your own PR, so an approval rule would make every merge a bypass.
 
