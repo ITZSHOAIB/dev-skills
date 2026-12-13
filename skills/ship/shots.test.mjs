@@ -85,6 +85,13 @@ test("a UI change applies, with the pages, commands and the files that matched",
   assert.equal(verdict.a11y, "pnpm a11y");
 });
 
+test("**/ matches zero folders too, so a file straight under src/ is a UI change", () => {
+  const dir = repo({ "src/global.css": "body{}" }, { "AGENTS.md": agents(BLOCK) });
+  const verdict = plan({ cwd: dir, base: "base" });
+  assert.equal(verdict.applies, true, verdict.reason);
+  assert.deepEqual(verdict.matched, ["src/global.css"]);
+});
+
 test("the block comes from the base, so a slice cannot add or change its own", () => {
   const dir = repo({ "AGENTS.md": agents(BLOCK), "src/a.astro": "<p/>\n" });
   assert.equal(plan({ cwd: dir, base: "base" }).applies, false);
