@@ -37,7 +37,7 @@ Done when no decision is open and the slice looks like it fits.
 
 ## 3. Branch
 
-Fetch, then create `<type>/<ticket>-<slug>` from the default branch (`<type>` is the conventional commit type, `<ticket>` the ticket's key in lower case, such as `42` or `proj-12`; leave out `<ticket>-` without one). Link each ticket from the PR body as `Closes <ref>`, or `Part of <ref>` for one slice of an epic, in the form the forge and tracker recognise.
+Fetch, then create `<type>/<ticket>-<slug>` from the default branch (`<type>` is the conventional commit type, `<ticket>` the ticket's key in lower case, such as `42` or `proj-12`; leave out `<ticket>-` without one). Link each ticket from the PR body as `Closes <ref>`, or `Part of <ref> (slice <N>)` for one slice of an epic, so a reviewer knows which slice's comment to read, in the form the forge and tracker recognise.
 
 When this is a slice of an epic and Factory's epics file exists (`$FACTORY_HOME/epics.json`, default `~/.factory/epics.json`), set that epic's `building` to `true` there.
 
