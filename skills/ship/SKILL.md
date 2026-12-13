@@ -68,7 +68,7 @@ Push, then open a **draft** PR with a conventional title. Write the body with th
 3. **Accessibility.** When the block has `a11y`, run it on the PR branch; a failure is a red check (step 7).
 4. **Describe.** Add the output of `node <skill dir>/shots.mjs table --repo <owner/repo> --pr <n> --pages <the plan's pages, comma-separated>` to the PR body, with one line for the a11y result.
 
-After a fix that touches a UI file, take the after shots again. Screenshots are not part of the PR's diff, so the gate does not count them.
+In Git Bash on Windows, set `MSYS_NO_PATHCONV=1` for these commands, or a page like `/` is rewritten into a Windows path. After a fix that touches a UI file, take the after shots again. Screenshots are not part of the PR's diff, so the gate does not count them.
 
 ## 7. Review loop
 
