@@ -61,6 +61,15 @@ With `--no-pr` or no forge you can reach, print the title and body and stop.
 
 Push, then open a **draft** PR with a conventional title. Write the body with the `pr` skill when it is installed. Without it, use these sections: **Summary** (the smallest view that makes the change clear: pseudocode, a call tree, a file tree, or a `diff` sketch of one), **Special things to note** (1-3 deliberate choices a reviewer would otherwise flag, or "None."), **Evidence** (before and after: the red and green test runs, or a screenshot), and **Merge Danger** (one-way or two-way door, and the blast radius). Include the ticket links, the decisions, and anything deferred. Watch the PR's checks in the background: fix red checks this change caused, and explain the rest in the body.
 
+**Screenshots.** Run `node <skill dir>/shots.mjs plan --base origin/<default branch>`. It reads the `ship-screenshots` block from the base's `AGENTS.md`; when it prints `"applies": true`:
+
+1. **Capture.** In a throwaway worktree of the default branch, install with the lockfile command, run `setup` when the block has one (data a fresh worktree lacks), run `start` in the background, and wait until `url` answers. For each page, at `1280,800` (`desktop`) and `390,844` (`phone`): `npx playwright screenshot --viewport-size=<w,h> --full-page <url><page> <temp>/shots/<slug>-before-<size>.png`, where `<slug>` is the name the table's links use (`node <skill dir>/shots.mjs table …` prints them). Stop the server and remove the worktree. Then the same on the PR branch, as `-after-`.
+2. **Publish** to the orphan branch `ship-shots`, never merged: check it out in a temp worktree (fetch it from the remote, or create it with `git switch --orphan ship-shots`), put the files under `pr-<n>/`, commit, and push `ship-shots` only.
+3. **Accessibility.** When the block has `a11y`, run it on the PR branch; a failure is a red check (step 7).
+4. **Describe.** Add the output of `node <skill dir>/shots.mjs table --repo <owner/repo> --pr <n> --pages <the plan's pages, comma-separated>` to the PR body, with one line for the a11y result.
+
+In Git Bash on Windows, set `MSYS_NO_PATHCONV=1` for these commands, or a page like `/` is rewritten into a Windows path. After a fix that touches a UI file, take the after shots again. Screenshots are not part of the PR's diff, so the gate does not count them.
+
 ## 7. Review loop
 
 With `--no-pr` or no forge, skip this step. Otherwise, once the PR's checks are green (or it has none), review it headless, at most **3 rounds**:

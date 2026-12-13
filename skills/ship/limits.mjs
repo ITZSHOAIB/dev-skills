@@ -57,8 +57,16 @@ export function parseOverrides(text) {
   return overrides;
 }
 
-const globToRegex = (glob) =>
-  new RegExp(`^${glob.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*\*/g, "\0").replace(/\*/g, "[^/]*").replace(/\0/g, ".*")}$`);
+export const globToRegex = (glob) =>
+  new RegExp(
+    `^${glob
+      .replace(/[.+^${}()|[\]\\]/g, "\\$&")
+      .replace(/\*\*\//g, "\u0001") // `**/` is zero or more folders
+      .replace(/\*\*/g, "\0")
+      .replace(/\*/g, "[^/]*")
+      .replace(/\u0001/g, "(?:.*/)?")
+      .replace(/\0/g, ".*")}$`,
+  );
 
 function dependencyChanges(before, after) {
   const changes = [];
