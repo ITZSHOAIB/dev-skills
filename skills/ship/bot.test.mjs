@@ -118,6 +118,16 @@ test("setup turns GitHub's code into bot.json and a private key only the owner c
   if (process.platform !== "win32") assert.equal(statSync(config.keyPath).mode & 0o777, 0o600);
 });
 
+test("setup behind a public address sends GitHub's redirect there, so it works from a phone", async () => {
+  const server = await setupServer({ name: "acme-ship", onCode: () => {}, publicUrl: "https://pc.tail.ts.net:8479/" });
+  try {
+    const page = await (await fetch(server.url)).text();
+    assert.match(page, /redirect_url&#34;:&#34;https:\/\/pc\.tail\.ts\.net:8479\/callback&#34;/);
+  } finally {
+    server.close();
+  }
+});
+
 test("the setup page posts the manifest to GitHub, and rejects a callback with the wrong state", async () => {
   const server = await setupServer({ name: "acme-ship", onCode: () => {} });
   try {

@@ -2,7 +2,8 @@
 // The bot identity ship works as: a GitHub App with no admin and no bypass, so it can open
 // PRs but never merge them or change rules. Nothing here touches git config or a credential store.
 //
-//   node bot.mjs setup --name <app name> [--org <org>]   create the App through GitHub's manifest flow
+//   node bot.mjs setup --name <app name> [--org <org>] [--port <n> --url <public url>]
+//                                                        create the App through GitHub's manifest flow
 //   node bot.mjs token --repo <owner/repo>               print an installation token for that repo
 //   node bot.mjs identity                                 print the bot's git author line
 import { createSign, randomUUID } from "node:crypto";
@@ -116,7 +117,8 @@ export async function completeSetup({ code, dir = CONFIG_DIR, fetch: fetchImpl =
 const escape = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** A one-use local page that posts the manifest to GitHub and catches the code it returns. */
-export function setupServer({ name, org, onCode }) {
+/** `publicUrl` and `port` put it behind a tunnel (such as tailscale serve), for a browser on another device. */
+export function setupServer({ name, org, onCode, publicUrl, port = 0 }) {
   const state = randomUUID();
   const target = org ? `https://github.com/organizations/${org}/settings/apps/new` : "https://github.com/settings/apps/new";
   const server = http.createServer((req, res) => {
@@ -128,7 +130,9 @@ export function setupServer({ name, org, onCode }) {
       res.writeHead(200, { "content-type": "text/plain" }).end("App created. You can close this tab.");
       return onCode(url.searchParams.get("code"));
     }
-    const redirectUrl = `http://127.0.0.1:${server.address().port}/callback`;
+    const redirectUrl = publicUrl
+      ? new URL("callback", publicUrl).href
+      : `http://127.0.0.1:${server.address().port}/callback`;
     const json = escape(JSON.stringify(manifest({ name, redirectUrl })));
     res.writeHead(200, { "content-type": "text/html" }).end(
       `<!doctype html><title>Create ${escape(name)}</title>` +
@@ -138,7 +142,7 @@ export function setupServer({ name, org, onCode }) {
     );
   });
   return new Promise((resolve) =>
-    server.listen(0, "127.0.0.1", () =>
+    server.listen(port, "127.0.0.1", () =>
       resolve({ url: `http://127.0.0.1:${server.address().port}/`, close: () => server.close() }),
     ),
   );
@@ -157,12 +161,13 @@ async function main([cmd, ...args]) {
     console.log(identity(loadConfig()));
   } else if (cmd === "setup") {
     const name = flag("name");
-    if (!name) throw new Error("Usage: node bot.mjs setup --name <app name> [--org <org>]");
+    if (!name) throw new Error("Usage: node bot.mjs setup --name <app name> [--org <org>] [--port <n> --url <public url>]");
     let server;
     const code = await new Promise((resolve) => {
-      setupServer({ name, org: flag("org"), onCode: resolve }).then((s) => {
+      const publicUrl = flag("url");
+      setupServer({ name, org: flag("org"), onCode: resolve, publicUrl, port: Number(flag("port") ?? 0) }).then((s) => {
         server = s;
-        console.log(`Open ${s.url} and press Create on GitHub.`);
+        console.log(`Open ${publicUrl ?? s.url} and press Create on GitHub.`);
       });
     });
     server.close();
