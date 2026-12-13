@@ -13,6 +13,6 @@
 3. **Reproduce** a bug once until it fails, in a throwaway worktree.
 4. **Draft** the problem, checkable acceptance items and open decisions, and post only after you approve.
 
-For an epic, it readies one slice at a time as a **sub-issue**, checked against what earlier slices taught. It commits no code and closes nothing.
+For an epic, it readies one slice at a time as a **sub-issue** (or updates the one already there), checked against what earlier slices taught. It commits no code and closes nothing.
 
 **Needs** a tracker you can reach, or pasted text.
