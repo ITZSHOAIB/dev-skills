@@ -237,7 +237,7 @@ Started on a fix file from [`guided-review`](#guided-review), or on a `/fix` rev
 
 Add the same patterns as `PowerShell(…)` on Windows. Patterns match `main` as a whole word, so a branch like `feat/domain` still pushes.
 
-On a solo repo, require a PR and your checks, but not an approval: GitHub doesn't let you approve your own PR, so an approval rule would make every merge a bypass.
+Keep an approval rule if you want one. GitHub doesn't let you approve your own PR, so you merge with an admin bypass; the deny rules keep that bypass yours alone.
 
 ### Hard limits
 
