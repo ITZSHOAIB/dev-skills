@@ -27,19 +27,9 @@ The **tracker** is wherever the project keeps work: GitHub or GitLab issues, Jir
 - Draw dependency waves. Add an edge only when the downstream epic cannot make useful progress until the upstream epic is complete. Put slice-level ordering inside the epic; keep truly independent slices parallel.
 - Check for cycles, missing prerequisites, hidden owner actions, release gates, and slices with no clear acceptance evidence.
 
-### 3. Make the first slices implementable
+### 3. Keep slices to one line
 
-Keep every slice to one line in the epic: its outcome, rough scope, and prerequisites. `/refine` details a slice into its own sub-issue just before it is built, using what the merged slices taught, so nothing is detailed twice or goes stale. When the human wants the first slice ready now, create it as that sub-issue (see `/refine`), stating:
-
-- the user or maintainer outcome;
-- the behavior and important edge cases in scope;
-- API, markup, compatibility, security, or data constraints that shape the implementation;
-- what is deliberately out of scope;
-- the tests, host checks, or other evidence that demonstrate completion;
-- documentation, changeset, migration, or release work that must accompany it;
-- its actual prerequisites and whether it can proceed in parallel.
-
-Write acceptance criteria as observable checks, not aspirations. Replace “add tests” with the behaviors the tests must assert. Replace “works correctly” with the expected result for concrete inputs or states. If a detail cannot be determined from source material, record the question, decision owner, and what work is blocked by the answer.
+Write every slice as one line in the epic: its outcome, rough scope, prerequisites, and the evidence that will show it done. Create no sub-issues: `/refine` details each slice into its own sub-issue just before it is built, using what the merged slices taught, so nothing is detailed twice or goes stale. When a slice can start now, say so and suggest `/refine <epic>`. A detail the source material cannot settle becomes an open decision in the epic, with its owner and what it blocks.
 
 ### 4. Triage each epic
 
