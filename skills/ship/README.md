@@ -12,7 +12,7 @@
 2. **Grill** you on open decisions, once. This is the only time it asks.
 3. **Build** test-first on its own branch: every item's test goes red before any code.
 4. **Check** locally, then run the [hard-limit gate](#hard-limits).
-5. **Open a draft PR**, then **review it** headless on another model, up to 3 rounds, fixing what holds. Each round is recorded in the PR body.
+5. **Open a draft PR** (with before and after [screenshots](#screenshots) for a UI change), then **review it** headless on another model, up to 3 rounds, fixing what holds. Each round is recorded in the PR body.
 6. **Clean round:** the PR is marked ready for you. **Anything needing a decision:** it stays a draft with **Needs you** in the body.
 
 It never approves or merges. Paste findings from your own `/guided-review` and it fixes them on the PR.
@@ -28,6 +28,22 @@ SHIP_REVIEWER='claude -p --model claude-sonnet-5-5 --permission-mode dontAsk --a
 ```
 
 Keep the `=` after `--allowedTools`. On Windows add the same entries as `PowerShell(…)`, and run with `MSYS_NO_PATHCONV=1` from Git Bash. Unset, it uses a fresh subagent.
+
+## Screenshots
+
+For a UI change, the PR body gets before and after shots of each page, desktop and phone, and the accessibility result. Declare the UI in `AGENTS.md` (read from the base branch):
+
+````markdown
+```ship-screenshots
+when: src/**/*.astro, src/**/*.css
+start: pnpm dev --port 4321
+url: http://localhost:4321
+pages: /, /show/breaking-bad
+a11y: pnpm a11y
+```
+````
+
+`when` decides what counts as a UI change; the shots come from the repo's own Playwright and live on an orphan `ship-shots` branch, never merged. A failing `a11y` is a red check. Without the block, ship skips this.
 
 ## Merge gate
 
