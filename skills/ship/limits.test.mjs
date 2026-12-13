@@ -134,22 +134,40 @@ test("a removed dev dependency counts as a dependency change", () => {
   assert.match(verdict.reasons.join("\n"), /vitest.*removed/);
 });
 
-test("AGENTS.md overrides raise the limits and allow paths", () => {
-  const agents = [
-    "# Agents",
-    "",
-    "```ship-limits",
-    "lines: 1000",
-    "files: 40",
-    "allow-paths: src/auth/**, docs/**",
-    "```",
-    "",
-  ].join("\n");
-  const verdict = check({
-    cwd: repo({ "AGENTS.md": agents, "src/a.js": lines(800), "src/auth/session.ts": "x\n" }),
-    base: "base",
-  });
+const agents = (block) => ["# Agents", "", "```ship-limits", ...block, "```", ""].join("\n");
+
+test("AGENTS.md overrides already on the base raise the limits and allow paths", () => {
+  const before = { "AGENTS.md": agents(["lines: 1000", "files: 40", "allow-paths: src/auth/**, docs/**"]) };
+  const verdict = check({ cwd: repo({ "src/a.js": lines(800), "src/auth/session.ts": "x\n" }, before), base: "base" });
   assert.equal(verdict.ok, true, verdict.reasons.join("; "));
+});
+
+test("a slice cannot raise its own limits by changing the overrides in its diff", () => {
+  const dir = repo({
+    "AGENTS.md": agents(["lines: 5000", "allow-paths: .github/**"]),
+    ".github/workflows/ci.yml": "on: push\n",
+    "src/a.js": lines(800),
+  });
+  const verdict = check({ cwd: dir, base: "base" });
+  assert.equal(verdict.ok, false);
+  const reasons = verdict.reasons.join("\n");
+  assert.match(reasons, /CI or infra path \.github\/workflows\/ci\.yml/);
+  assert.match(reasons, /lines changed; the limit is 600/);
+  assert.match(reasons, /ship-limits.*AGENTS\.md.*human/);
+});
+
+test("a malformed limit is an error, not a switched-off limit", () => {
+  assert.throws(() => parseOverrides("```ship-limits\nlines: 1,000\n```\n"), /lines.*1,000/);
+  assert.throws(() => parseOverrides("```ship-limits\nfiles: 800 files\n```\n"), /files/);
+  const before = { "AGENTS.md": agents(["lines: 1,000"]) };
+  assert.throws(() => check({ cwd: repo({ "src/a.js": lines(5000) }, before), base: "base" }), /lines/);
+});
+
+test("a permissions path is refused", () => {
+  for (const path of ["src/permissions/grant.ts", "src/rbac.ts", "src/acl/rules.ts"]) {
+    const verdict = check({ cwd: repo({ [path]: "x\n" }), base: "base" });
+    assert.match(verdict.reasons.join("\n"), new RegExp(`permissions path ${path.replace(/\./g, "\\.")}`), path);
+  }
 });
 
 test("parseOverrides reads only the ship-limits block", () => {
