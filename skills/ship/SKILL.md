@@ -39,7 +39,9 @@ Skip grilling when every item is checkable and no decision is open; otherwise gr
 
 To grill, say this is the last time the run asks anything, then load the `grilling` skill the way your agent loads skills. Without it, ask about one open decision at a time, each with your recommendation. When the human confirms, draft a comment starting with `_From /ship grilling_`, then `## Decisions` (one line per choice, with its reason) and `## Acceptance` (the items as checkboxes). Post it on the ticket only after the human approves the text; with no ticket, or no tracker you can reach, keep it in a temp folder outside the repo.
 
-Done when no decision is open.
+Then judge the slice against the hard limits (step 5): when it clearly will not fit (well over 25 files or 600 lines of non-test code, or it must touch a migration, auth, payments, secrets, CI or infra, or a dependency nobody agreed to), stop here and propose a split instead. Write down the dependencies the decisions name; they become `--allow-deps`.
+
+Done when no decision is open and the slice looks like it fits.
 
 ## 3. Branch
 
@@ -57,7 +59,9 @@ Done when every acceptance item has a passing test, or a stated reason it has no
 
 Run every CI check that can run locally (from the CI config, `AGENTS.md`, or `package.json`). Add a changeset if the repo uses them, and update docs the change makes wrong. Then read your own diff once against the acceptance items and fix what you find. The full review is the human's `/guided-review`.
 
-Done when the local checks pass.
+Then run the **hard-limit gate**: `node <skill dir>/limits.mjs check --base origin/<default branch> --allow-deps <the dependencies the decisions named, comma-separated>`. It measures the diff itself, so its verdict stands over your own reading. Limits: 25 files and 600 lines (tests, fixtures, lockfiles, `dist/`, snapshots and generated files don't count); no migrations, auth, payments, secrets, CI or infra paths; no dependency change the grill didn't name. A repo raises or relaxes them in a `ship-limits` block in its `AGENTS.md`. When it exits non-zero, stop: keep the branch local, push nothing, and give the human its reasons and a proposed split.
+
+Done when the local checks pass and the gate says `ok`.
 
 ## 6. Draft PR
 
