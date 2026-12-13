@@ -8,7 +8,8 @@
 //                     [--rec "<recommendation, or a choice's number>"] [--from "<task>"]
 //                                            wait for the answer and print it, or
 //                                            print `NO_ANSWER_YET <id>` after ~4 minutes
-//   node live.mjs wait <id>                  keep waiting for that answer
+//   node live.mjs wait <id> [--for <minutes>]
+//                                            keep waiting for that answer, ~4 minutes unless --for says longer
 //   node live.mjs say "<text>"               speak a status line, no answer needed
 //   node live.mjs stop                       stop and print the transcript path
 import { spawn, execFileSync } from "node:child_process";
@@ -76,9 +77,13 @@ function ensureWebPush() {
   }
 }
 
-async function wait(state, id) {
-  const r = await call(state, "GET", `/wait?id=${encodeURIComponent(id)}&ms=${WAIT_MS}`);
-  console.log(r.pending ? `NO_ANSWER_YET ${id}` : r.answer);
+// Waits in server rounds of at most WAIT_MS, since fetch gives up on a response slower than 5 minutes.
+async function wait(state, id, ms = WAIT_MS) {
+  for (const until = Date.now() + ms; ;) {
+    const r = await call(state, "GET", `/wait?id=${encodeURIComponent(id)}&ms=${Math.min(WAIT_MS, Math.max(1000, until - Date.now()))}`);
+    if (!r.pending) return console.log(r.answer);
+    if (Date.now() >= until - 1000) return console.log(`NO_ANSWER_YET ${id}`);
+  }
 }
 
 const [cmd, ...args] = process.argv.slice(2);
@@ -150,7 +155,12 @@ if (cmd === "start") {
   await wait(state, id);
 } else if (cmd === "wait") {
   need();
-  await wait(state, args[0]);
+  const minutes = Number(flag("--for") ?? 4);
+  if (!(minutes > 0)) {
+    console.error("--for takes a number of minutes.");
+    process.exit(1);
+  }
+  await wait(state, args[0], minutes * 60000);
 } else if (cmd === "say") {
   need();
   await call(state, "POST", "/say", { text: args.join(" ") });
@@ -167,6 +177,6 @@ if (cmd === "start") {
   fs.rmSync(stateFile, { force: true });
   console.log(transcript);
 } else {
-  console.error("Usage: node live.mjs start [--url <https url> | --url tailscale] | ask <question> [--title <text>] [--option <text>]... [--rec <text or number>] [--from <task>] | wait <id> | say <text> | stop");
+  console.error("Usage: node live.mjs start [--url <https url> | --url tailscale] | ask <question> [--title <text>] [--option <text>]... [--rec <text or number>] [--from <task>] | wait <id> [--for <minutes>] | say <text> | stop");
   process.exit(1);
 }

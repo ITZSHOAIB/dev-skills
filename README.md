@@ -282,7 +282,7 @@ flowchart LR
 |---|---|---|
 | 0 | Docs, lockfiles, config, or under 50 lines of code | None |
 | 1 | Ordinary code changes | `history` |
-| 2 | New module, public API, schema, dependency, risk path (auth, secrets, shell, migrations, CI), one-way door, or over 400 lines | `history`, plus `cold` or `security` as the evidence calls for, and a separate verifier |
+| 2 | New module, public API, schema, dependency, risk path (auth, secrets, shell, migrations, CI), one-way door, or over 400 lines | `history`, plus `cold` or `security` as the evidence calls for, and a separate verifier when there are three or more candidates |
 
 | Lens | Question |
 |---|---|
@@ -293,7 +293,7 @@ flowchart LR
 
 `--auto` is the default. `--cold` and `--security` force a lens on; `--lean` keeps only the main pass and history. The page lists every lens that ran or was skipped, and why.
 
-**Every finding is verified.** Each candidate needs a concrete failing scenario and a confidence of 80 or more that it really happens at the head commit, scored by a separate verifier on tier 2. At most six reach you.
+**Every finding is verified.** Each candidate needs a concrete failing scenario and a confidence of 80 or more that it really happens at the head commit, scored by a separate verifier on tier 2 when there are three or more candidates. At most six reach you.
 
 </details>
 
@@ -374,7 +374,7 @@ flowchart LR
     C -->|Not real| X[Dropped]
     C -->|Needs a run| W[Hand to Cold Walkthrough]
     D --> E[One fix change]
-    E --> F["New readers re-read<br/>the changed pages"]
+    E --> F["One new reader re-reads<br/>the changed pages"]
     F -->|"new Blocker or Major"| B
     F -->|"clean, or 3 rounds"| G["Report and<br/>implementor prompt"]
 ```
@@ -413,7 +413,7 @@ flowchart LR
     C -->|"Fixed on main,<br/>not released"| R[One release-gap finding]
     C -->|"Tester error<br/>or invented"| X[Dropped]
     D --> E[One fix change]
-    E --> F["New testers re-run<br/>and compare minutes"]
+    E --> F["One new tester re-runs<br/>and compares minutes"]
     F -->|"new Blocker or Major"| B
     F -->|"clean, or 3 rounds"| G["Clean up, report,<br/>implementor prompt"]
 ```
@@ -539,7 +539,9 @@ No. Skills that edit files or publish tickets wait for your approval first: revi
 
 <br>
 
-The fresh-reader and tester skills use more tokens than a single review. `pr` is negligible, `refine` is low, `to-epics` is medium because it researches and organizes ticket scope, `ship` is medium because it builds and tests the change, `cold-docs` is low, `guided-review` scales with the tier: tier 0 is a single pass, and each tier 2 lens or the verifier adds about 50-60k tokens, and `cold-walkthrough` is the highest because testers run real commands.
+The fresh-reader and tester skills use more tokens than a single review. `pr` is negligible, `refine` is low, `to-epics` is medium because it researches and organizes ticket scope, `ship` is medium because it builds and tests the change, `cold-docs` is low, `guided-review` scales with the tier: tier 0 is a single pass, and each tier 2 lens or the verifier adds about 50-60k tokens, and `cold-walkthrough` is the highest because testers run real commands. After the first round, the cold skills send one fresh reader or tester, not two.
+
+Waiting on you costs nothing where the agent can run a command in the background and be woken when it ends, as Claude Code can: guided-review's wait for **Send to implementor** and hands-free's wait for an answer run that way. Elsewhere the agent checks back every 4 minutes, and each check is a turn. The pages, the review server, and Factory's board run as plain Node and use no model tokens.
 
 </details>
 

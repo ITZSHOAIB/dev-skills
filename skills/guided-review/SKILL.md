@@ -48,7 +48,7 @@ Then pick the **lenses**. The main pass always runs; it covers correctness, the 
 | `history` | Tier 1 and up. Inline and cheap, no subagent. |
 | `cold` | Tier 2 for a design change (new module, public API, one-way door). Always in self mode. |
 | `security` | Tier 2 for a risk path or a new dependency. |
-| `verify` | Tier 2. |
+| `verify` | Tier 2, with three or more candidates. |
 
 `--auto` is the default. `--cold` and `--security` force a lens on, and `--lean` keeps only the main pass and `history`. Record each lens that ran or was skipped with a one-line `why` that names the evidence (`cold: new module src/mcp/`). The page shows the list, so the human can rerun with a flag.
 
@@ -68,8 +68,8 @@ Done when every lens has reported and each candidate has a scenario or is droppe
 
 Give each candidate a **confidence** from 0 to 100 that the scenario really happens at the head commit.
 
-- Tier 2: start one verifier subagent with all candidates batched, using the verifier prompt in [LENSES.md](LENSES.md). It gets the diff and the candidates, not your reasoning.
-- Tier 0 and 1: score each yourself. First write the strongest case that the scenario cannot happen (a guard, a validating caller, a type, an existing test), then re-read the cited lines looking for it.
+- Tier 2 with three or more candidates: start one verifier subagent with all candidates batched, using the verifier prompt in [LENSES.md](LENSES.md). It gets the diff and the candidates, not your reasoning.
+- Tier 0 and 1, or fewer than three candidates: score each yourself. First write the strongest case that the scenario cannot happen (a guard, a validating caller, a type, an existing test), then re-read the cited lines looking for it.
 
 Keep a candidate at 80 or above. Below 80, drop it, or ask it as a question when only the human can settle it. Then keep at most six, highest severity first, and fold the extra nits into one.
 

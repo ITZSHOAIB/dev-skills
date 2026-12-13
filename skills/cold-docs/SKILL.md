@@ -20,7 +20,7 @@ Done when the page list, the persona, the task, and how pages are fetched are wr
 
 ## 2. Send the goldfish
 
-Spawn 2 fresh general-purpose subagents in parallel (any type with shell and web access, not a specialised reviewer). When your agent cannot start subagents, stop and say so: a goldfish in this context already knows too much., each with a different starting page, so they do not follow the same path. Use the template below, filling only `<PAGES>`, `<PERSONA>`, and `<TASK>`. The prompt carries no repository context, no summary of the conversation, and no hint about known problems, because a goldfish that has been told where to look finds only that.
+Spawn 2 fresh general-purpose subagents in parallel (any type with shell and web access, not a specialised reviewer). When your agent cannot start subagents, stop and say so: a goldfish in this context already knows too much. Give each one a different starting page, so they do not follow the same path. Use the template below, filling only `<PAGES>`, `<PERSONA>`, and `<TASK>`. The prompt carries no repository context, no summary of the conversation, and no hint about known problems, because a goldfish that has been told where to look finds only that.
 
 ```text
 You are <PERSONA>. You are reading documentation to <TASK>.
@@ -69,7 +69,7 @@ Present the findings under `## Real`, `## Not real`, and `## Verify`, with the w
 
 ## 4. Fix and re-read
 
-Apply the approved fixes, grouped into one change. Where the project requires docs and README updates alongside code, follow that rule. Then repeat step 2 with a brand-new goldfish on the changed pages only, with a different starting page.
+Apply the approved fixes, grouped into one change. Where the project requires docs and README updates alongside code, follow that rule. Then repeat step 2 with **one** brand-new goldfish, not two, on the changed pages only, with a different starting page: the first round found the gaps, and later rounds only confirm the fixes.
 
 Stop when a round has no new Blocker or Major gap, or after 3 rounds, whichever comes first. A goldfish that keeps raising the same point usually means the page needs restructuring rather than another sentence.
 
