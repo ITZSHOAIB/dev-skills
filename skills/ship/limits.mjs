@@ -57,7 +57,7 @@ export function parseOverrides(text) {
   return overrides;
 }
 
-const globToRegex = (glob) =>
+export const globToRegex = (glob) =>
   new RegExp(`^${glob.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*\*/g, "\0").replace(/\*/g, "[^/]*").replace(/\0/g, ".*")}$`);
 
 function dependencyChanges(before, after) {
