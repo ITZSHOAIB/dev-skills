@@ -209,7 +209,7 @@ The agent takes a ticket, spec, or task, carries it to a PR, and reviews that PR
 
 | Step | What happens |
 |---|---|
-| **Read** | The ticket, its comments, and linked docs become a list of checkable acceptance items. For a slice sub-issue, only it and the epic's Decisions section are read. |
+| **Read** | Claims the ticket first: assigns it to you, or stops if someone else has it. The ticket, its comments, and linked docs become a list of checkable acceptance items. For a slice sub-issue, only it and the epic's Decisions section are read. |
 | **Grill** | Runs only when a decision is open or an item can't be checked (`--grill` and `--no-grill` override). Agreed decisions are posted on the ticket once you approve the text, or kept in a temp folder when there is no tracker. |
 | **Branch** | A `<type>/<ticket>-<slug>` branch from a fresh default branch, with each ticket linked as `Closes` or `Part of` in the form the forge and tracker recognise. |
 | **Build** | Test-first: each item's test goes red before any code is written; small conventional commits. |
