@@ -29,7 +29,7 @@ The **tracker** is wherever the project keeps work: GitHub or GitLab issues, Jir
 
 ### 3. Make the first slices implementable
 
-Detail each slice that can start now; later slices need only their outcome, rough scope, and prerequisites, since `/refine` details each one just before it is built, using what the merged slices taught. For a slice you detail, state:
+Keep every slice to one line in the epic: its outcome, rough scope, and prerequisites. `/refine` details a slice into its own sub-issue just before it is built, using what the merged slices taught, so nothing is detailed twice or goes stale. When the human wants the first slice ready now, create it as that sub-issue (see `/refine`), stating:
 
 - the user or maintainer outcome;
 - the behavior and important edge cases in scope;
@@ -50,8 +50,9 @@ Every epic body must include:
 - **Blocked by** and **unblocks** references;
 - **Owner-only actions** such as repository, hosting, or publishing settings;
 - **Outcome and context**, including current behavior and why it needs to change;
-- **Scope and constraints**, including relevant decisions;
-- **Slices**: the ones that can start now with detailed acceptance criteria, later ones rough;
+- **Scope and constraints**;
+- **Decisions**: every settled decision in force, one line each with its reason. This is the one list later runs read, so it is edited when a decision changes, never restated elsewhere;
+- **Slices**: one checklist line each;
 - **Dependencies and sequencing**, **out of scope**, **risks/open questions**;
 - **Verification** and a binary epic-level completion condition.
 
@@ -59,8 +60,8 @@ Mark each epic the way the tracker does: a native epic type when it has one, oth
 
 ### 5. Choose the tracker shape
 
-- Prefer one ticket per epic with checklist slices, in the tracker's checklist syntax.
-- Promote a slice to a child ticket only when it needs separate discussion, ownership, external contribution, or independent tracking, or when the tracker models epics only through child tickets.
+- One ticket per epic, its slices one checklist line each, in the tracker's checklist syntax. A slice becomes a sub-issue (child ticket) only when `/refine` readies it to build; never create them up front.
+- The epic has no comment thread: decisions are edited into its Decisions section, and a slice's detail lives in its sub-issue.
 - Use the tracker's native dependency links when it has them. Otherwise include `Blocked by: <ref>` in the blocked epic and describe the limitation in the roadmap.
 - Keep ticket bodies self-contained, in the tracker's formatting (Markdown, or Jira's wiki markup). Link supporting docs only when they are committed and accessible to implementors; repeat the decision or requirement that is essential to implementation.
 
@@ -86,7 +87,7 @@ Do not create or edit tickets, labels, milestones, or public roadmap links until
 Re-read every ticket and confirm:
 
 - each epic has the required triage metadata and correct milestone;
-- every slice is a rendered checklist item, and each one that can start now has concrete acceptance checks;
+- every slice is one rendered checklist line, and the epic has a Decisions section;
 - priority in the body agrees with its label and roadmap;
 - dependency direction matches the slice sequencing and contains no cycles;
 - no ticket relies on an inaccessible document or contradicts another ticket;
@@ -106,8 +107,8 @@ Priority describes the epic's overall urgency. Explain mixed-priority owner task
 
 ## Slice delivery
 
-- PRs say which epic and slice they deliver, as `Part of <epic ref> (Sx)`, in whatever form the tracker links PRs to tickets.
-- Check a slice only after its PR merges and its acceptance evidence is present. Close the epic only after every required slice and owner action is complete.
+- A PR closes its slice's sub-issue (`Closes #<slice>`) and names the epic (`Part of <epic ref> (slice <N>)`), in whatever form the tracker links PRs to tickets.
+- Tick a slice only after its PR merges and its acceptance evidence is present. Close the epic only after every required slice and owner action is complete.
 
 ## Epic body template
 
@@ -127,11 +128,14 @@ Priority describes the epic's overall urgency. Explain mixed-priority owner task
 [User/maintainer problem, current behavior, and why it matters]
 
 ## Scope and constraints
-[Included behavior, API/markup/security constraints, settled decisions]
+[Included behavior, API/markup/security constraints]
+
+## Decisions
+- [One settled decision in force, with its reason]
 
 ## Slices
-- [ ] **S1 · [Outcome].** [Scope, edge cases, dependencies, and evidence.] **Acceptance:** [checkable result].
-- [ ] **S2 · [Outcome].** [Scope, edge cases, dependencies, and evidence.] **Acceptance:** [checkable result].
+- [ ] Slice 1: [Outcome]. [Rough scope and prerequisites, one line.]
+- [ ] Slice 2: [Outcome]. [Rough scope and prerequisites, one line.]
 
 ## Dependencies and sequencing
 [Cross-epic blockers, within-epic order, parallel work, and why each gate is real]
@@ -146,5 +150,5 @@ Priority describes the epic's overall urgency. Explain mixed-priority owner task
 [Binary whole-epic completion condition]
 
 ## Slice delivery
-PRs reference the epic and slice. Check items after merge and evidence. Keep slices here unless separate discussion or outside ownership justifies a child ticket.
+`/refine` turns the next slice into a sub-issue just before it is built; its PR closes that sub-issue. Tick a line after merge and evidence. Decisions change here, not in comments.
 ```
