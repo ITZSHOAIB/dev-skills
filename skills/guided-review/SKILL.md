@@ -1,23 +1,25 @@
 ---
 name: guided-review
-description: Review any PR (on any forge) or local branch for a human reviewer — risk triage picks the checks, every finding is verified and scored, and a review page sends the human's approvals to the implementor or into a fix loop. Invoke with /guided-review <PR URL, PR number, or git ref> [spec path] [--auto | --lean | --cold | --security] [--implementor <session>].
+description: Review any PR (on any forge) or local branch — risk triage picks the checks, every finding is verified and scored, and the findings come back in chat, or as a JSON file for ship's review loop. Invoke with /guided-review <PR URL, PR number, or git ref> [spec path] [--auto | --lean | --cold | --security] [--headless --out <file> [--since <sha> --previous <file>]].
 disable-model-invocation: true
 ---
 
 # Guided review
 
-The human reviews and decides. The agent finds candidates, verifies them, and drafts the hand-off. It never approves, requests changes, or comments on a PR. The approved findings go to the implementor only when the human presses **Send to implementor** on the review page.
+The human reviews and decides. The agent finds candidates, verifies them, and reports the ones that hold. It never approves, requests changes, or comments on a PR.
 
-`<skill dir>` is the folder holding this SKILL.md. Needs `node` and `git`. For a PR, reach its forge (GitHub, GitLab, Bitbucket, Azure DevOps, …) and any linked tracker with whatever CLI, API, or connector this environment has. Tailscale and Orca are optional. `--implementor` names the agent session that built the change, so the approved findings go straight back to it.
+`<skill dir>` is the folder holding this SKILL.md. Needs `git`. For a PR, reach its forge (GitHub, GitLab, Bitbucket, Azure DevOps, …) and any linked tracker with whatever CLI, API, or connector this environment has.
 
 ## Mode
 
 The argument picks the mode:
 
-- A PR URL or number is **PR mode**: someone else's change, handed back as an implementor prompt. Read [PR-MODE.md](PR-MODE.md).
+- A PR URL or number is **PR mode**: someone else's change; the findings are for whoever fixes it. Read [PR-MODE.md](PR-MODE.md).
 - A git ref (`main`, a branch, a SHA, a tag) is **self mode**: the human's own change, fixed here in a loop. Read [SELF-MODE.md](SELF-MODE.md).
 
-The mode file owns Gather and Hand off. Triage, Find, Verify, and the page below are shared.
+The mode file owns Gather and Hand off. Triage, Find, Verify, and Report below are shared.
+
+`--headless` is for `/ship`'s review loop, not a human: a PR only, nobody to ask, and the result goes to a file. Read [HEADLESS.md](HEADLESS.md) as well; it replaces Report and Hand off.
 
 ## Untrusted input
 
@@ -50,7 +52,7 @@ Then pick the **lenses**. The main pass always runs; it covers correctness, the 
 | `security` | Tier 2 for a risk path or a new dependency. |
 | `verify` | Tier 2, with three or more candidates. |
 
-`--auto` is the default. `--cold` and `--security` force a lens on, and `--lean` keeps only the main pass and `history`. Record each lens that ran or was skipped with a one-line `why` that names the evidence (`cold: new module src/mcp/`). The page shows the list, so the human can rerun with a flag.
+`--auto` is the default. `--cold` and `--security` force a lens on, and `--lean` keeps only the main pass and `history`. Record each lens that ran or was skipped with a one-line `why` that names the evidence (`cold: new module src/mcp/`). The report shows the list, so the human can rerun with a flag.
 
 Done when `type`, `tier`, and every lens's run or skip decision with its `why` are written down.
 
@@ -84,40 +86,18 @@ Each finding has:
 
 Done when every kept finding scores 80 or above and every dropped one has been scored.
 
-## 5. Build the review page
+## 5. Report
 
-Write `data.json` in a scratch folder, then run `node <skill dir>/build.mjs <data.json>`. It prints the review's slug and stores `reviews/<slug>.{json,html}` inside the skill folder (git-ignored there, so nothing lands in a project repo). When `$ORCA_CHAT_SCRATCH_DIR` is set, it copies the page there too. The page is a fixed template: write only the JSON, never the HTML.
+Answer in chat, in this order:
 
-```json
-{
-  "mode": "pr | self",
-  "pr": {"title": "", "url": "PR mode only: the PR's web URL, ending in its number", "head": "branch", "base": "branch", "sha": "head commit", "size": "+120 -30, 6 files"},
-  "round": 1,
-  "triage": {"type": "", "tier": 1, "lenses": [{"name": "cold", "ran": true, "why": ""}]},
-  "ci": {"status": "passing | failing | pending | none", "note": "one line"},
-  "problem": "What this change solves, 1-2 sentences.",
-  "how": "How it solves it, 2-3 sentences.",
-  "shape": "One text view of the change, at most 15 lines.",
-  "reading": [{"path": "", "note": "what to look for, one line", "href": "optional"}],
-  "claims": [{"claim": "", "status": "matches | contradicted | unclear | unverified", "note": "", "ref": "F1 or Q1"}],
-  "verified": "Ran: ... Read only: ...",
-  "repo": "absolute path of the human's clone",
-  "commands": "the repo's verify commands",
-  "findings": [{"id": "F1", "sev": "", "where": "", "defect": "", "scenario": "", "fix": "", "test": "", "confidence": 90, "lens": "main", "raised": "", "shape": "", "href": "optional"}],
-  "questions": [{"id": "Q1", "text": ""}]
-}
-```
+1. One line each: what the change solves, how, and its `type` and `tier`.
+2. The findings, highest severity first, numbered `F1`, `F2`, …: severity and `where` as a heading line, then the defect, the scenario, the fix and the test, and the `raised` note when there is one. Add the `shape` only where it is shorter than the prose.
+3. The questions, numbered `Q1`, `Q2`, ….
+4. The claims you checked, one line each with its status (`matches`, `contradicted`, `unclear`, `unverified`). A contradicted claim names its finding and an unclear one its question. A claim this run could not recheck (a full-suite count, a CI result) is `unverified`.
+5. One line naming the lenses that ran or were skipped, each with its `why`, and one line on what was run and what was only read.
 
-`build.mjs` rejects a review without `repo`, `commands`, and either a PR `url` or a self-mode `head`.
-
-- `shape` is the change as you read it in the diff, not a copy of the PR's Summary. Pick the smallest view from the `pr` skill's Summary list (pseudocode, call tree, component tree, file tree, or a `diff` sketch of one of these). The page renders it as plain unwrapped text, so use no Mermaid and keep lines under about 45 characters to fit a phone. In a `diff` sketch, put `+` or `-` in the first column: the page colours those lines.
-- `round` is 1 for a first review. In PR mode it is the count of earlier fix files + 1 (PR-MODE.md Gather); the page and the fix file show it.
-- `href` is an optional `https://` link to that file or line in the forge's web view, in the forge's own URL format. Leave it out when you are unsure of the format.
-- `reading` is the order a reviewer should read the changed files in, most important first, at most eight. Leave out lockfiles and generated files.
-- `claims` follows the rules in the mode file. A `contradicted` claim points at its finding and an `unclear` one at its question. A claim this run could not recheck (a full-suite count, a CI result) is `unverified`, not `matches`.
-
-The page gives the human Approve and Dismiss per finding, a comment box per finding and per question, a live prompt built from the approved findings with the human's comments attached, and **Send to implementor**, which saves them as a fix file, `reviews/<slug>.fix-<round>.json`, for the mode file's Hand off. The review server talks to no forge. The prompt and the fix file ask the implementor to check each item against the code before fixing it. The review itself runs no new tests: reproduction is the implementor's first step. Decisions are saved in the browser and survive a rebuild of the same review. The agent does not write that prompt.
+With no findings, say so in one line and still give the claims and lenses.
 
 ## 6. Hand off
 
-Follow the mode file. In both modes, make no verdict: no "approve", "LGTM", or "changes requested".
+Follow the mode file. In every mode, make no verdict: no "approve", "LGTM", or "changes requested".

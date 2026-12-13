@@ -1,5 +1,5 @@
 interface:
   display_name: "Ship"
-  short_description: "Grill a ticket, build it test-first, and open a draft PR"
+  short_description: "Grill a ticket, build it test-first, open a PR, and review it until clean"
 policy:
   allow_implicit_invocation: false
