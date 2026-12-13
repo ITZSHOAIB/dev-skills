@@ -81,7 +81,7 @@ The skills choose no models. Each setting lives with whatever already owns it:
 |---|---|
 | Model and effort of your session | Your agent: `/model` in Claude Code, `opencode.json`, Codex's `config.toml` |
 | Model of the subagents the skills start | Your agent's subagent settings, such as `CLAUDE_CODE_SUBAGENT_MODEL` in Claude Code |
-| The reviewer in `ship`'s review loop | `SHIP_REVIEWER`, a one-shot command that takes the prompt as its last argument and can run git and your forge's CLI unattended, such as `claude -p --model claude-sonnet-5-5` or `codex exec`; unset, a fresh subagent of the same agent |
+| The reviewer in `ship`'s review loop | `SHIP_REVIEWER`, a one-shot command that takes the prompt as its last argument and can run git and your forge's CLI unattended, such as `claude -p --model claude-sonnet-5-5 --permission-mode bypassPermissions` (deny rules still apply) or `codex exec --full-auto`; unset, a fresh subagent of the same agent |
 | Check commands, labels, changesets, docs rules | The project's `AGENTS.md` (or `CLAUDE.md`, `GEMINI.md`, `CONTRIBUTING.md`) |
 
 ---
