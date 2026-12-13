@@ -70,7 +70,7 @@ Do not create or edit tickets, labels, milestones, or public roadmap links until
 - Update the roadmap to a concise priority/wave index linking to the tickets.
 - With no tracker you can reach, print the reviewed map, keep it in the roadmap file, and publish nothing.
 
-- If Factory's epics file exists (`$FACTORY_HOME/epics.json`, default `~/.factory/epics.json`), add one entry per epic so its board can say when a slice is due: `{"id": "<tracker ref>", "title": "", "url": "", "repo": "<repo folder name>", "next": "Slice 1: <title>"}`. Keep detailed implementation scope in the epic bodies, product rationale in the PRD, and durable technical decisions in ADRs.
+- Keep detailed implementation scope in the epic bodies, product rationale in the PRD, and durable technical decisions in ADRs.
 
 ### 8. Verify the published map
 

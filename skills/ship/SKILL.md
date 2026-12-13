@@ -41,8 +41,6 @@ Done when no decision is open and the slice looks like it fits.
 
 Fetch, then create `<type>/<ticket>-<slug>` from the default branch (`<type>` is the conventional commit type, `<ticket>` the ticket's key in lower case, such as `42` or `proj-12`; leave out `<ticket>-` without one). Link each ticket from the PR body as `Closes <ref>`; for a slice, `Closes <slice sub-issue>` plus `Part of <epic> (slice <N>)`, in the form the forge and tracker recognise. A slice with no sub-issue (a tracker without them) is `Part of <epic> (slice <N>)` alone.
 
-When this is a slice of an epic and Factory's epics file exists (`$FACTORY_HOME/epics.json`, default `~/.factory/epics.json`), set that epic's `building` to `true` there.
-
 ## 4. Build
 
 Work **test-first**: for each acceptance item, write the test, watch it go **red**, write the least code that turns it green, then commit. Save the first red run for the PR's Evidence. Keep each conventional commit small and type-clean.
@@ -62,8 +60,6 @@ Done when the local checks pass and the gate says `ok`.
 With `--no-pr` or no forge you can reach, print the title and body and stop.
 
 Push, then open a **draft** PR with a conventional title. Write the body with the `pr` skill when it is installed. Without it, use these sections: **Summary** (the smallest view that makes the change clear: pseudocode, a call tree, a file tree, or a `diff` sketch of one), **Special things to note** (1-3 deliberate choices a reviewer would otherwise flag, or "None."), **Evidence** (before and after: the red and green test runs, or a screenshot), and **Merge Danger** (one-way or two-way door, and the blast radius). Include the ticket links, the decisions, and anything deferred. Watch the PR's checks in the background: fix red checks this change caused, and explain the rest in the body.
-
-If you set an epic's `building` in step 3, set it to the PR's URL now.
 
 ## 7. Review loop
 
