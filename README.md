@@ -161,7 +161,7 @@ To Epics turns a PRD, roadmap, or project discussion into a compact map of domai
 /to-epics "Plan the migration to the new API"
 ```
 
-It reads the current repository and tracker, checks existing work for duplicates, and shows you the proposed domains, priorities, slices, and dependency waves. It only creates or edits tickets after you approve the concrete map. Slices stay in the epic unless separate discussion, ownership, or outside contribution justifies a child ticket. The tracker's own words and features are used throughout, so it fits GitHub or GitLab issues, Jira, Linear, Azure Boards, or another. With no tracker you can reach, it prints the reviewed map and keeps it in the roadmap file, publishing nothing.
+It reads the current repository and tracker, checks existing work for duplicates, and shows you the proposed domains, priorities, slices, and dependency waves. It only creates or edits tickets after you approve the concrete map. Each slice is one line in the epic until [`refine`](#refine) turns it into a sub-issue just before it is built, and the epic keeps one Decisions section and no comment thread, so a run reads one slice and the decisions in force, not the epic's history. The tracker's own words and features are used throughout, so it fits GitHub or GitLab issues, Jira, Linear, Azure Boards, or another. With no tracker you can reach, it prints the reviewed map and keeps it in the roadmap file, publishing nothing.
 
 **Needs:** any tracker you can reach with whatever CLI, API, or connector this environment has. It does not use subagents.
 
@@ -179,7 +179,7 @@ Refine turns a bug report, feature request, or rough ticket into one [`ship`](#s
 /refine #143             an epic: refines its next slice
 ```
 
-For an epic, it refines one slice at a time, just before it is built: it checks the next slice against the merged ones and the code, sizes it to one reviewable PR, and posts it as a `slice <N>` comment, updating the epic's checklist when the plan changed. Later slices stay rough until their turn, so the plan keeps up with what was learned.
+For an epic, it refines one slice at a time, just before it is built: it checks the next slice against the merged ones and the code, sizes it to one reviewable PR, and creates it as a sub-issue of the epic (a comment on trackers without them), linking it from the epic's checklist. A dropped slice's sub-issue is closed as not planned. A changed decision is edited in the epic's Decisions section, never restated. Later slices stay rough until their turn, so the plan keeps up with what was learned.
 
 | Step | What happens |
 |---|---|
@@ -209,7 +209,7 @@ The agent takes a ticket, spec, or task, carries it to a PR, and reviews that PR
 
 | Step | What happens |
 |---|---|
-| **Read** | The ticket, its comments, and linked docs become a list of checkable acceptance items. |
+| **Read** | The ticket, its comments, and linked docs become a list of checkable acceptance items. For a slice sub-issue, only it and the epic's Decisions section are read. |
 | **Grill** | Runs only when a decision is open or an item can't be checked (`--grill` and `--no-grill` override). Agreed decisions are posted on the ticket once you approve the text, or kept in a temp folder when there is no tracker. |
 | **Branch** | A `<type>/<ticket>-<slug>` branch from a fresh default branch, with each ticket linked as `Closes` or `Part of` in the form the forge and tracker recognise. |
 | **Build** | Test-first: each item's test goes red before any code is written; small conventional commits. |
