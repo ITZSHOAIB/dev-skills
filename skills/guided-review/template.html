@@ -127,7 +127,7 @@ ol.gr-list { counter-reset: n; } ol.gr-list li::before { counter-increment: n; c
 #saved { color: var(--ok); visibility: hidden; display: inline-flex; align-items: center; gap: 4px; }
 #saved .ic { width: 13px; height: 13px; }
 #saved.on { visibility: visible; }
-/* The actions close the page: what is left to do, then Copy prompt and Post review. */
+/* The actions close the page: what is left to do, then Copy prompt and Send to implementor. */
 .gr-finish { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin: 24px 0 40px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--bd); border-radius: var(--r-lg); box-shadow: var(--shadow); }
 .gr-hint { margin: 0 auto 0 0; color: var(--mut); font-size: var(--t-sm); min-width: 0; }
 .gr-acts { display: flex; gap: 8px; }
@@ -281,8 +281,8 @@ function build(){
   $("pstate").textContent=und?`(${und} undecided are left out)`:"";
   const qa=Q.filter(q=>(S.q[q.text]||"").trim()),note=S.overall.trim(),P=[];
   $("copy").disabled=false;
-  // Post review needs every finding decided and one approved; it posts a /fix review the implementor's ship run picks up.
-  $("post").disabled=!!und||!ok.length||!served||(S.posted&&S.posted.sha===D.pr.sha);
+  // Send needs every finding decided and one approved; it saves the fix file the agent session hands to the implementor.
+  $("post").disabled=!!und||!ok.length||!served;
   $("hint").textContent=und?`${und} finding${und>1?"s":""} still to decide. Undecided ones stay out of the prompt.`
     :ok.length?`All decided. ${ok.length} finding${ok.length>1?"s go":" goes"} to the implementor.`:F.length?"All dismissed. Nothing to fix.":"No findings in this review.";
   if(!ok.length&&!qa.length&&!note){
@@ -306,26 +306,27 @@ function build(){
   }
   $("prompt").textContent=P.join("\n");
 }
-label($("copy"),"copy","Copy prompt");label($("post"),"send","Post review");
+label($("copy"),"copy","Copy prompt");label($("post"),"send","Send to implementor");
 $("copy").onclick=async()=>{const t=$("prompt").textContent;
   try{await navigator.clipboard.writeText(t)}catch{$("pwrap").open=true;const r=document.createRange();r.selectNodeContents($("prompt"));const s=getSelection();s.removeAllRanges();s.addRange(r);document.execCommand("copy")}
   label($("copy"),"check","Copied");setTimeout(()=>label($("copy"),"copy","Copy prompt"),1500)};
-// Only PR mode posts, and only from the review server: an inline copy has no server to ask.
+// Only the review server saves the fix file: an inline copy has no server to ask.
 const served=/^https?:$/.test(location.protocol);
-$("post").hidden=self||!D.pr.url;if(!served)$("post").title="Open this page from the review server to post";
-const posted=(text,url)=>{const p=$("posted");p.hidden=false;p.replaceChildren(text);if(url)p.append(" ",link(url,url))};
-if(S.posted&&S.posted.sha===D.pr.sha)posted("Posted to the PR:",S.posted.url);
+if(!served)$("post").title="Open this page from the review server to send";
+const posted=(text,path)=>{const p=$("posted");p.hidden=false;p.replaceChildren(text);if(path)p.append(" ",el("code",null,path))};
+const sentNote="Sent. The review session hands it to the implementor; if that session is closed, give the implementor /ship with this file:";
+if(S.sent&&S.sent.sha===D.pr.sha)posted(sentNote,S.sent.path);
 $("post").onclick=async()=>{
   const ok=F.filter(f=>S.f[fkey(f)].d==="approve");
-  $("post").disabled=true;label($("post"),"loader-circle","Posting…");
+  $("post").disabled=true;label($("post"),"loader-circle","Sending…");
   try{
     const r=await fetch("/"+encodeURIComponent(D.slug)+"/review",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({sha:D.pr.sha,
       findings:ok.map(f=>({id:f.id,note:S.f[fkey(f)].c.trim()})),answers:Q.map(q=>({id:q.id,answer:S.q[q.text]||""})),overall:S.overall})});
     const j=await r.json().catch(()=>({error:`HTTP ${r.status}`}));
     if(!r.ok)throw new Error(j.error||`HTTP ${r.status}`);
-    S.posted={sha:D.pr.sha,url:j.url};save();posted("Posted to the PR:",j.url);
-  }catch(e){posted("Not posted: "+e.message)}
-  label($("post"),"send","Post review");build();
+    S.sent={sha:D.pr.sha,path:j.path};save();posted(sentNote,j.path);
+  }catch(e){posted("Not sent: "+e.message)}
+  label($("post"),"send","Send to implementor");build();
 };
 build();
 </script></body></html>

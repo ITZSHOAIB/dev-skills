@@ -1,33 +1,35 @@
 ---
 name: to-epics
-description: Turn a PRD, roadmap, or project discussion into a small set of triaged, implementation-ready domain epics with dependency-aware checklist slices. Use when the user asks to plan work as epics, reduce issue clutter, or coordinate work across domains.
+description: Turn a PRD, roadmap, or project discussion into a small set of triaged, implementation-ready domain epics with dependency-aware checklist slices, in whatever tracker the project uses (GitHub, GitLab, Jira, Linear, …). Use when the user asks to plan work as epics, reduce ticket clutter, or coordinate work across domains.
 disable-model-invocation: true
 ---
 
 # To Epics
 
-Turn a body of planned work into a compact issue map that contributors can implement from the issue bodies. An **epic** is a durable domain outcome. A **slice** is a cohesive, verifiable part of that outcome that can be delivered in one PR or a clearly coordinated set of PRs.
+Turn a body of planned work into a compact ticket map that contributors can implement from the ticket bodies. An **epic** is a durable domain outcome. A **slice** is a cohesive, verifiable part of that outcome that can be delivered in one PR or a clearly coordinated set of PRs.
+
+The **tracker** is wherever the project keeps work: GitHub or GitLab issues, Jira, Linear, Azure Boards, or another, or none. Tell which from the roadmap, the links the human gave, and the repo, and reach it with whatever CLI, API, or connector this environment has. Use the tracker's own words and features (issue types, epics, labels, components, fields, milestones, releases, sprints, links). This skill names the outcome, not the commands.
 
 ## Workflow
 
 ### 1. Gather current context
 
-- Read the referenced PRD, roadmap, ADRs, glossary, repository instructions, relevant source/config/tests, and current issues.
-- Inspect the repository, tracker, labels, milestones, issue types, and dependency features. Treat checked-out files and live tracker state as authoritative over pasted history.
-- Identify existing issues that already cover the work. Extend or link them instead of creating duplicates.
-- Separate settled decisions from real unknowns. Resolve settled decisions in the issue body; make each unknown a bounded research/prototype slice with an owner and decision criterion.
+- Read the referenced PRD, roadmap, ADRs, glossary, repository instructions, relevant source/config/tests, and current tickets.
+- Inspect the repository and the tracker: its labels, milestones or releases, ticket types, fields, and dependency features. Treat checked-out files and live tracker state as authoritative over pasted history.
+- Identify existing tickets that already cover the work. Extend or link them instead of creating duplicates.
+- Separate settled decisions from real unknowns. Resolve settled decisions in the ticket body; make each unknown a bounded research/prototype slice with an owner and decision criterion.
 
 ### 2. Shape domain epics
 
 - Group work by durable user or maintainer outcome and domain ownership, not by document chapter, source file, technical layer, or arbitrary phase.
 - Separate outcomes that can be delivered and owned independently. Keep tightly coupled work together when splitting it would create coordination overhead.
-- Keep the issue count as small as possible while preserving useful ownership and progress visibility. Do not create one issue per checklist item.
+- Keep the ticket count as small as possible while preserving useful ownership and progress visibility. Do not create one ticket per checklist item.
 - Draw dependency waves. Add an edge only when the downstream epic cannot make useful progress until the upstream epic is complete. Put slice-level ordering inside the epic; keep truly independent slices parallel.
 - Check for cycles, missing prerequisites, hidden owner actions, release gates, and slices with no clear acceptance evidence.
 
 ### 3. Make the first slices implementable
 
-Detail each slice that can start now; later slices need only their outcome, rough scope, and prerequisites, since `/shape` details each one just before it is built, using what the merged slices taught. For a slice you detail, state:
+Detail each slice that can start now; later slices need only their outcome, rough scope, and prerequisites, since `/refine` details each one just before it is built, using what the merged slices taught. For a slice you detail, state:
 
 - the user or maintainer outcome;
 - the behavior and important edge cases in scope;
@@ -53,41 +55,44 @@ Every epic body must include:
 - **Dependencies and sequencing**, **out of scope**, **risks/open questions**;
 - **Verification** and a binary epic-level completion condition.
 
-Apply the repo's epic type or epic label, a `triaged` label, the priority label, and the target milestone. Prefer a native GitHub issue type when available; use the `epic` label when issue types are unavailable or the repository uses labels for filtering. Reuse the existing priority vocabulary. If none exists, define a small scale once in the roadmap and create only the labels needed for this work. Do not invent estimates or assignees; state `unestimated` or `unassigned` when that information is not known.
+Mark each epic the way the tracker does: a native epic type when it has one, otherwise an `epic` label. Mark it triaged, set its priority, and set its target milestone or release, using the tracker's existing fields and vocabulary. Reuse the existing priority vocabulary. If none exists, define a small scale once in the roadmap and create only the labels or values needed for this work. Do not invent estimates or assignees; state `unestimated` or `unassigned` when that information is not known.
 
 ### 5. Choose the tracker shape
 
-- Prefer one issue per epic with Markdown checklist slices.
-- Promote a slice to a sub-issue only when it needs separate discussion, ownership, external contribution, or independent tracking.
-- Use native epic dependencies when available. Otherwise include `Blocked by: #N` in the blocked epic and describe the limitation in the roadmap.
-- Keep issue bodies self-contained. Link supporting docs only when they are committed and accessible to implementors; repeat the decision or requirement that is essential to implementation.
+- Prefer one ticket per epic with checklist slices, in the tracker's checklist syntax.
+- Promote a slice to a child ticket only when it needs separate discussion, ownership, external contribution, or independent tracking, or when the tracker models epics only through child tickets.
+- Use the tracker's native dependency links when it has them. Otherwise include `Blocked by: <ref>` in the blocked epic and describe the limitation in the roadmap.
+- Keep ticket bodies self-contained, in the tracker's formatting (Markdown, or Jira's wiki markup). Link supporting docs only when they are committed and accessible to implementors; repeat the decision or requirement that is essential to implementation.
 
 ### 6. Review before publishing
 
 Present the proposed domains, priorities, slice counts, dependency waves, open decisions, and owner-only actions. Ask whether the boundaries, priorities, and gates are right. Show a representative full epic body when the user has not established the desired level of detail.
 
-Do not create or edit tracker issues, labels, milestones, or public roadmap links until the user approves the concrete map, unless the user has already authorized publishing this exact map in the current conversation. If approval arrives, publish that reviewed map without asking again.
+Do not create or edit tickets, labels, milestones, or public roadmap links until the user approves the concrete map, unless the user has already authorized publishing this exact map in the current conversation. If approval arrives, publish that reviewed map without asking again.
 
 ### 7. Publish and connect
 
-- Create or reuse the epic label/type, triage/priority labels, and milestone.
-- Create issues in dependency order so each blocker has a real tracker ID before adding edges.
-- Put the goal, context, in-scope work, slice checklist, sequencing, acceptance evidence, out-of-scope items, risks, and completion criteria in each issue.
-- Add native dependency edges using the tracker's required identifier. Do not infer an edge from ordering alone.
-- Update the roadmap to a concise priority/wave index linking to the issues. Keep detailed implementation scope in the epic bodies, product rationale in the PRD, and durable technical decisions in ADRs.
+- Create or reuse the epic type or label, the triage and priority markers, and the milestone or release.
+- Create tickets in dependency order so each blocker has a real tracker ID before adding edges.
+- Put the goal, context, in-scope work, slice checklist, sequencing, acceptance evidence, out-of-scope items, risks, and completion criteria in each ticket.
+- Add native dependency links with the identifier the tracker requires (some want an internal ID, not the visible key). Do not infer an edge from ordering alone.
+- Update the roadmap to a concise priority/wave index linking to the tickets.
+- With no tracker you can reach, print the reviewed map, keep it in the roadmap file, and publish nothing.
+
+- If Factory's epics file exists (`$FACTORY_HOME/epics.json`, default `~/.factory/epics.json`), add one entry per epic so its board can say when a slice is due: `{"id": "<tracker ref>", "title": "", "url": "", "repo": "<repo folder name>", "next": "Slice 1: <title>"}`. Keep detailed implementation scope in the epic bodies, product rationale in the PRD, and durable technical decisions in ADRs.
 
 ### 8. Verify the published map
 
-Re-read every issue and confirm:
+Re-read every ticket and confirm:
 
 - each epic has the required triage metadata and correct milestone;
 - every slice is a rendered checklist item, and each one that can start now has concrete acceptance checks;
 - priority in the body agrees with its label and roadmap;
 - dependency direction matches the slice sequencing and contains no cycles;
-- no issue relies on an inaccessible document or contradicts another issue;
+- no ticket relies on an inaccessible document or contradicts another ticket;
 - roadmap links resolve and every intended epic appears exactly once.
 
-Report the issue URLs, priority/dependency map, verification performed, and any tracker limitation. Do not claim the epic is complete because its issue was created; it is complete only when its stated slices and owner actions are done.
+Report the ticket links, priority/dependency map, verification performed, and any tracker limitation. Do not claim the epic is complete because its ticket was created; it is complete only when its stated slices and owner actions are done.
 
 ## Triage guidance
 
@@ -99,12 +104,10 @@ Use the repository's priority scale. If none exists, a compact default is:
 
 Priority describes the epic's overall urgency. Explain mixed-priority owner tasks in the body rather than mislabeling the whole epic.
 
-## GitHub conventions
+## Slice delivery
 
-- Infer the repository from `git remote -v`; use `gh` for reads and writes.
-- Add a blocked-by edge to the **blocked issue** with `POST /repos/{owner}/{repo}/issues/{child}/dependencies/blocked_by`. Pass the blocker issue's numeric database `id`, not its issue number or node ID.
-- If using `gh api`, obtain that database ID from `gh api repos/{owner}/{repo}/issues/{blocker} --jq .id`.
-- Refer to implementation PRs as `Part of #N (Sx)`. Check a slice only after the PR merges and its acceptance evidence is present. Close the epic only after every required slice and owner action is complete.
+- PRs say which epic and slice they deliver, as `Part of <epic ref> (Sx)`, in whatever form the tracker links PRs to tickets.
+- Check a slice only after its PR merges and its acceptance evidence is present. Close the epic only after every required slice and owner action is complete.
 
 ## Epic body template
 
@@ -112,8 +115,8 @@ Priority describes the epic's overall urgency. Explain mixed-priority owner task
 ## Triage
 - **Priority:** [level and rationale]
 - **Milestone:** [release]
-- **Blocked by:** [issues or none]
-- **Unblocks:** [issues or none]
+- **Blocked by:** [tickets or none]
+- **Unblocks:** [tickets or none]
 - **Owner-only actions:** [actions or none]
 - **Category:** [domain]
 
@@ -143,5 +146,5 @@ Priority describes the epic's overall urgency. Explain mixed-priority owner task
 [Binary whole-epic completion condition]
 
 ## Slice delivery
-PRs reference the epic and slice. Check items after merge and evidence. Keep slices here unless separate discussion or outside ownership justifies a sub-issue.
+PRs reference the epic and slice. Check items after merge and evidence. Keep slices here unless separate discussion or outside ownership justifies a child ticket.
 ```

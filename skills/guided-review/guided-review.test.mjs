@@ -6,7 +6,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { exposeOn, portHolder, unexpose } from "./guided-review.mjs";
+import { exposeOn, portHolder, sentFix, unexpose } from "./guided-review.mjs";
 
 const cli = path.join(path.dirname(fileURLToPath(import.meta.url)), "guided-review.mjs");
 const portInUse = () => new Promise((resolve) => {
@@ -89,4 +89,17 @@ test("stop kills nothing when guided-review isn't the one listening", { skip: (a
   execFileSync(process.execPath, [cli, "stop"], { env: { ...process.env, GUIDED_REVIEW_HOME: home } });
   assert.ok(isAlive(other.pid), "the unrelated process was killed");
   assert.ok(!fs.existsSync(path.join(home, "server.json")), "the stale state file was kept");
+});
+
+test("wait finds the fix file only for the review's current round and head commit", () => {
+  const reviews = fs.mkdtempSync(path.join(os.tmpdir(), "guided-review-"));
+  const write = (name, value) => fs.writeFileSync(path.join(reviews, name), JSON.stringify(value));
+  write("a-app-pr-7.json", { round: 2, pr: { sha: "new" } });
+  assert.equal(sentFix("a-app-pr-7", reviews), null, "nothing sent yet");
+  write("a-app-pr-7.fix-1.json", { sha: "old" });
+  assert.equal(sentFix("a-app-pr-7", reviews), null, "last round's file");
+  write("a-app-pr-7.fix-2.json", { sha: "old" });
+  assert.equal(sentFix("a-app-pr-7", reviews), null, "sent from a page built for another commit");
+  write("a-app-pr-7.fix-2.json", { sha: "new" });
+  assert.equal(sentFix("a-app-pr-7", reviews), path.join(reviews, "a-app-pr-7.fix-2.json"));
 });

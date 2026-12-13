@@ -1,11 +1,11 @@
 // Usage: node serve.mjs [port=18475]   (guided-review.mjs start runs it and puts it on the tailnet)
 // Serves reviews/: the inbox of every stored review at /, its list at /reviews.json, and each review at /<slug>.html,
 // rendered from reviews/<slug>.json under the shared header (without it, for the inbox's frame, at ?embed=1).
-// The one non-GET route, POST /<slug>/review, posts the page's approved findings to the PR as a /fix review.
+// The one non-GET route, POST /<slug>/review, saves the page's approved findings as reviews/<slug>.fix-<round>.json
+// for the implementor. It talks to no forge or tracker: the agent session delivers the file.
 // Binds 127.0.0.1 only; `tailscale serve` exposes it on the tailnet over HTTPS.
 // Restarts itself on the same port when one of this folder's .mjs files changes.
-import { execFile } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -15,14 +15,15 @@ import { inboxPage, reviewPage } from "./render.mjs";
 
 const skillReviews = join(dirname(fileURLToPath(import.meta.url)), "reviews");
 
-// Runs gh with optional stdin and resolves its stdout.
-function runGh(args, input) {
-  return new Promise((done, fail) => {
-    const child = execFile("gh", args, { windowsHide: true, maxBuffer: 32 * 1024 * 1024 }, (err, stdout, stderr) =>
-      err ? fail(new Error(String(stderr || err.message).trim())) : done(stdout),
-    );
-    child.stdin.end(input ?? "");
-  });
+// The PR's number is the last number in its URL on every forge; its owner, the URL's first path segment.
+export function prParts(url) {
+  try {
+    const u = new URL(url);
+    const n = /(\d+)\/?$/.exec(u.pathname)?.[1];
+    return n ? { owner: u.pathname.split("/").filter(Boolean)[0], number: n } : null;
+  } catch {
+    return null;
+  }
 }
 
 // What the inbox needs of each stored review, newest first. A finding's key and the review's storage key are the
@@ -30,18 +31,18 @@ function runGh(args, input) {
 export function listReviews(reviews) {
   if (!existsSync(reviews)) return [];
   return readdirSync(reviews)
-    .filter((name) => name.endsWith(".json"))
+    .filter((name) => name.endsWith(".json") && !/\.fix-\d+\.json$/.test(name))
     .flatMap((name) => {
       try {
         const review = JSON.parse(readFileSync(join(reviews, name), "utf8"));
         if (!review.pr || !Array.isArray(review.findings)) return [];
-        const pr = /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/pull\/(\d+)/.exec(review.pr.url ?? "");
-        const repo = pr ? pr[2] : basename(String(review.repo ?? "")) || "local";
+        const pr = review.mode === "self" ? null : prParts(review.pr.url);
+        const repo = basename(String(review.repo ?? "")) || "local";
         return [{
           slug: name.slice(0, -".json".length),
           title: String(review.pr.title ?? ""),
           repo,
-          ref: pr ? `${repo}#${pr[3]}` : `${repo} · ${review.pr.head ?? "local"}`,
+          ref: pr ? `${repo}#${pr.number}` : `${repo} · ${review.pr.head ?? "local"}`,
           mode: review.mode === "self" ? "self" : "pr",
           round: Number(review.round) || 1,
           sha: review.pr.sha ?? null,
@@ -56,30 +57,6 @@ export function listReviews(reviews) {
     .sort((a, b) => b.mtime - a.mtime);
 }
 
-// New-side lines of each file in a unified diff, the only lines a review comment can sit on.
-function commentableLines(files) {
-  const lines = new Map();
-  for (const file of files ?? []) {
-    const set = new Set();
-    let line = 0;
-    for (const text of (file.patch ?? "").split("\n")) {
-      const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)/.exec(text);
-      if (hunk) line = Number(hunk[1]);
-      else if (text.startsWith("-") || text.startsWith("\\")) continue;
-      else set.add(line++);
-    }
-    lines.set(file.filename, set);
-  }
-  return lines;
-}
-
-function findingText(f, note) {
-  const out = [`**${f.id} · ${f.sev} · ${f.where}**`, "", `- Problem: ${f.defect}`, `- Scenario: ${f.scenario}`, `- Suggested change: ${f.fix}`];
-  if (f.test) out.push(`- Test first: ${f.test}`);
-  if (note) out.push(`- Reviewer note (takes priority): ${note}`);
-  return out.join("\n");
-}
-
 class HttpError extends Error {
   constructor(status, message) {
     super(message);
@@ -87,42 +64,33 @@ class HttpError extends Error {
   }
 }
 
-// Builds the one /fix review from the human's choices and posts it with gh. Nothing is stored here.
-async function postReview(review, choices, gh) {
-  const pr = /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/pull\/(\d+)/.exec(review.pr?.url ?? "");
-  if (review.mode === "self" || !pr || !review.pr.sha) throw new HttpError(400, "Post review needs a PR review with a head commit");
+// Saves the human's approved findings as the fix file the implementor works from, and returns its path.
+// Sending again in the same round replaces it, until the implementor has replied to it.
+export function saveFix(review, choices, reviews) {
+  if (!review.pr?.sha) throw new HttpError(400, "This review has no head commit");
   if (choices?.sha !== review.pr.sha) throw new HttpError(409, "This page was built for another head commit. Reload it.");
-  const approved = (Array.isArray(choices.findings) ? choices.findings : []).map((c) => {
+  const items = (Array.isArray(choices.findings) ? choices.findings : []).map((c) => {
     const f = review.findings.find((x) => x.id === c?.id);
     if (!f) throw new HttpError(400, `Unknown finding ${c?.id}`);
-    return { f, note: String(c.note ?? "").trim() };
+    const { id, sev, where, defect, scenario, fix, test, shape } = f;
+    return { id, sev, where, defect, scenario, fix, test, shape, note: String(c.note ?? "").trim() };
   });
-  if (!approved.length) throw new HttpError(400, "Approve at least one finding to post a review");
-
-  const [, owner, repo, number] = pr;
-  const diff = JSON.parse(await gh(["api", `repos/${owner}/${repo}/compare/${review.pr.base}...${review.pr.sha}`]));
-  const lines = commentableLines(diff.files);
-  const comments = [], rest = [];
-  for (const { f, note } of approved) {
-    const [, path, line] = /^(.+):(\d+)$/.exec(f.where ?? "") ?? [];
-    if (path && lines.get(path)?.has(Number(line))) comments.push({ path, line: Number(line), side: "RIGHT", body: findingText(f, note) });
-    else rest.push(findingText(f, note));
-  }
-
-  const body = [`/fix — review round ${review.round ?? 1}`, "", `Every item was approved by the reviewer. Check each against the code before fixing it; a reviewer note overrides the suggested change. Run: ${review.commands}.`];
-  if (rest.length) body.push("", "## Findings outside the diff", "", rest.join("\n\n"));
+  if (!items.length) throw new HttpError(400, "Approve at least one finding to send");
   const answers = (Array.isArray(choices.answers) ? choices.answers : []).flatMap((a) => {
     const q = (review.questions ?? []).find((x) => x.id === a?.id);
     const answer = String(a?.answer ?? "").trim();
-    return q && answer ? [`- ${q.id} · ${q.text}\n  Answer: ${answer}`] : [];
+    return q && answer ? [{ id: q.id, question: q.text, answer }] : [];
   });
-  if (answers.length) body.push("", "## Reviewer answers", "", answers.join("\n"));
-  const overall = String(choices.overall ?? "").trim();
-  if (overall) body.push("", "## Also from the reviewer", "", overall);
-
-  const payload = { commit_id: review.pr.sha, event: "COMMENT", body: body.join("\n"), comments };
-  const posted = JSON.parse(await gh(["api", `repos/${owner}/${repo}/pulls/${number}/reviews`, "--method", "POST", "--input", "-"], JSON.stringify(payload)));
-  return { url: posted.html_url };
+  const round = Number(review.round) || 1;
+  const file = join(reviews, `${review.slug}.fix-${round}.json`);
+  if (existsSync(file) && JSON.parse(readFileSync(file, "utf8")).replies) throw new HttpError(409, `Round ${round} was already answered. Rebuild the review for the next round.`);
+  const fix = {
+    fix: `Round ${round} of guided-review. Every item was approved by the reviewer. Check each against the code before fixing it; a reviewer note overrides the suggested change. Change nothing beyond these items.`,
+    mode: review.mode === "self" ? "self" : "pr", round, url: review.pr.url ?? null, repo: review.repo, head: review.pr.head, base: review.pr.base,
+    sha: review.pr.sha, commands: review.commands, sentAt: new Date().toISOString(), items, answers, overall: String(choices.overall ?? "").trim(),
+  };
+  writeFileSync(file, JSON.stringify(fix, null, 2));
+  return { path: file };
 }
 
 function readBody(req) {
@@ -144,7 +112,7 @@ const ownHost = (host = "") => /^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(host) |
 // The tailnet serves the page over HTTPS; this machine over plain http.
 const pageOrigin = (host = "") => `${tailnetName.test(host) ? "https" : "http"}://${host}`;
 
-export function reviewServer({ reviews = skillReviews, gh = runGh, pages = (host) => otherPages("Guided review", host) } = {}) {
+export function reviewServer({ reviews = skillReviews, pages = (host) => otherPages("Guided review", host) } = {}) {
   return createServer(async (req, res) => {
     const path = (() => {
       try {
@@ -171,7 +139,7 @@ export function reviewServer({ reviews = skillReviews, gh = runGh, pages = (host
         } catch {
           throw new HttpError(400, "Send JSON");
         }
-        return send(200, await postReview(JSON.parse(readFileSync(file, "utf8")), choices, gh));
+        return send(200, saveFix({ slug: post, ...JSON.parse(readFileSync(file, "utf8")) }, choices, reviews));
       } catch (err) {
         return send(err.status ?? 502, { error: err.message });
       }

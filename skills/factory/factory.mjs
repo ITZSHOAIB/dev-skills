@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Factory, on demand. An agent runs these.
-//   node factory.mjs start    start the server, or reuse a running one, and print its URL
+//   node factory.mjs start [--board <url> | --board none]
+//                             start the server, or reuse a running one, and print its URL;
+//                             --board sets the project board the page links, in any tracker
 //   node factory.mjs stop     stop the server and take it off the tailnet
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -12,6 +14,7 @@ import { portHolder, tailscale } from "./tailscale.mjs";
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const home = process.env.FACTORY_HOME || path.join(os.homedir(), ".factory");
 const stateFile = path.join(home, "server.json"); // { pid, url }: only what stop needs, never board data
+const configFile = path.join(home, "config.json"); // { board }: the human's project board link, or null for none
 const PORT = 18477; // local
 const HTTPS_PORT = 8477; // tailnet; hands-free has 8470, guided-review 8475
 const local = `http://127.0.0.1:${PORT}`;
@@ -46,7 +49,24 @@ function expose() {
   return { url: `https://${host}:${HTTPS_PORT}/` };
 }
 
-async function start() {
+// Saves --board when given. Says so when the human was never asked, so the agent asks once.
+function configure(board) {
+  fs.mkdirSync(home, { recursive: true });
+  let config = {};
+  try { config = JSON.parse(fs.readFileSync(configFile, "utf8")); } catch {}
+  if (board !== undefined) {
+    if (board !== "none" && !/^https?:\/\//.test(board)) {
+      console.error("--board takes the board's http(s) link, or none.");
+      process.exit(1);
+    }
+    config.board = board === "none" ? null : board;
+    fs.writeFileSync(configFile, JSON.stringify(config, null, 2));
+  }
+  if (!("board" in config)) console.log("NO_BOARD_SET: no project board link yet.");
+}
+
+async function start(board) {
+  configure(board);
   if (!(await alive())) {
     fs.mkdirSync(home, { recursive: true });
     const child = spawn(process.execPath, [path.join(dir, "server.mjs"), String(PORT)], { detached: true, stdio: "ignore", windowsHide: true });
@@ -79,10 +99,10 @@ async function stop() {
 // Skills are installed as links; Node resolves the link for import.meta.url but not for argv[1].
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
   const cmd = process.argv[2];
-  if (cmd === "start") await start();
+  if (cmd === "start") await start(process.argv[3] === "--board" ? process.argv[4] ?? "" : undefined);
   else if (cmd === "stop") await stop();
   else {
-    console.error("Usage: node factory.mjs start | stop");
+    console.error("Usage: node factory.mjs start [--board <url> | --board none] | stop");
     process.exit(1);
   }
 }
