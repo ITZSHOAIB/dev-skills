@@ -2,8 +2,9 @@
 // The review server, on demand. An agent runs these.
 //   node guided-review.mjs start    start serve.mjs, or reuse a running one, and print its URL
 //   node guided-review.mjs stop     stop the server and take it off the tailnet
-//   node guided-review.mjs wait <slug>   print the fix file once the human sends the review's findings,
-//                                        or `NO_HANDOFF_YET <slug>` after about 4 minutes
+//   node guided-review.mjs wait <slug> [--for <minutes>]
+//                                        print the fix file once the human sends the review's findings,
+//                                        or `NO_HANDOFF_YET <slug>` after 4 minutes, or the --for limit
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -94,6 +95,12 @@ async function wait(slug, ms = 240000) {
   console.log(`NO_HANDOFF_YET ${slug}`);
 }
 
+// `--for <minutes>`, 4 without it; NaN for anything else.
+export function waitMinutes(args) {
+  if (!args.length) return 4;
+  return args.length === 2 && args[0] === "--for" ? Number(args[1]) : NaN;
+}
+
 async function stop() {
   const state = readState();
   // A pid saved before a reboot or crash may now be someone else's process: kill it only while guided-review answers.
@@ -108,9 +115,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process
   const cmd = process.argv[2];
   if (cmd === "start") await start();
   else if (cmd === "stop") await stop();
-  else if (cmd === "wait" && /^[\w.-]+$/.test(process.argv[3] ?? "")) await wait(process.argv[3]);
+  else if (cmd === "wait" && /^[\w.-]+$/.test(process.argv[3] ?? "") && waitMinutes(process.argv.slice(4)) > 0) await wait(process.argv[3], waitMinutes(process.argv.slice(4)) * 60000);
   else {
-    console.error("Usage: node guided-review.mjs start | stop | wait <slug>");
+    console.error("Usage: node guided-review.mjs start | stop | wait <slug> [--for <minutes>]");
     process.exit(1);
   }
 }

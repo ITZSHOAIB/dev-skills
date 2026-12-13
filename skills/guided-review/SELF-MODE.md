@@ -27,7 +27,7 @@ Set `mode` to `self`, leave `pr.url` out, and set `pr.head` to the branch name (
 ## Hand off
 
 1. Show the page as in PR mode (Orca inline, or the review server's address).
-2. Tell the human to approve or dismiss each finding, then press **Send to implementor**, or copy the prompt and paste it back into this chat. Run `node <skill dir>/guided-review.mjs wait <slug>` as in PR mode, until the fix file arrives or the human pastes the prompt. The page keeps decisions in their browser; the fix file and the prompt are the only channels.
+2. Tell the human to approve or dismiss each finding, then press **Send to implementor**, or copy the prompt and paste it back into this chat. Wait for the fix file as in PR mode step 5 (in the background when your agent can), until it arrives or the human pastes the prompt. The page keeps decisions in their browser; the fix file and the prompt are the only channels.
 3. Apply the items from the fix file or the pasted prompt: check each against the code first, and say so with evidence when one is wrong instead of applying it. Edit the working tree only. Commit or push only when the human asks.
 4. Rerun the checks from Gather step 5.
 5. If a fix was large, offer one more round: a fresh `cold` lens, Verify, and a rebuild with `round` raised. Otherwise stop.

@@ -23,7 +23,7 @@ Done when the entry point, persona, outcome, exclusions, and versions are writte
 
 ## 2. Send the testers
 
-Spawn 2 fresh general-purpose subagents in parallel (any type with shell and web access, not a specialised reviewer). When your agent cannot start subagents, stop and say so: a tester in this context already knows too much., one per persona if you are testing both, otherwise two on the same persona with different tasks. Use the template below, filling only `<ENTRY>`, `<PERSONA>`, `<OUTCOME>`, `<DIR>`, `<SHELL>`, and `<OS>`. The prompt carries no repository access, no conversation history, and no hint about known problems.
+Spawn 2 fresh general-purpose subagents in parallel (any type with shell and web access, not a specialised reviewer). When your agent cannot start subagents, stop and say so: a tester in this context already knows too much. Use one per persona if you are testing both, otherwise two on the same persona with different tasks. Use the template below, filling only `<ENTRY>`, `<PERSONA>`, `<OUTCOME>`, `<DIR>`, `<SHELL>`, and `<OS>`. The prompt carries no repository access, no conversation history, and no hint about known problems.
 
 Give each tester its own empty directory outside the product's repository, so the product's source and instruction files cannot leak in.
 
@@ -76,7 +76,7 @@ Present the findings by verdict, with the minutes each real one cost. Done when 
 
 Group the approved fixes into one change, following the repo's rules for docs, tests, and changesets. Fixes to published packages reach testers only after a release, so say so, and re-test against the published version or a local build, whichever the persona would use.
 
-Re-run step 2 with brand-new testers on the same outcome. Stop when a round reaches the goal with no new Blocker or Major stumble, or after 3 rounds. Compare the total minutes with the first round.
+Re-run step 2 with **one** brand-new tester, not two, on the same outcome: the first round found the stumbles, and later rounds only confirm the fixes. Stop when a round reaches the goal with no new Blocker or Major stumble, or after 3 rounds. Compare the total minutes with the first round.
 
 ## 5. Clean up and report
 

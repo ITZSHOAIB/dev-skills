@@ -6,7 +6,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { exposeOn, portHolder, sentFix, unexpose } from "./guided-review.mjs";
+import { exposeOn, portHolder, sentFix, unexpose, waitMinutes } from "./guided-review.mjs";
 
 const cli = path.join(path.dirname(fileURLToPath(import.meta.url)), "guided-review.mjs");
 const portInUse = () => new Promise((resolve) => {
@@ -102,4 +102,12 @@ test("wait finds the fix file only for the review's current round and head commi
   assert.equal(sentFix("a-app-pr-7", reviews), null, "sent from a page built for another commit");
   write("a-app-pr-7.fix-2.json", { sha: "new" });
   assert.equal(sentFix("a-app-pr-7", reviews), path.join(reviews, "a-app-pr-7.fix-2.json"));
+});
+
+test("wait takes 4 minutes, or the --for limit, and refuses anything else", () => {
+  assert.equal(waitMinutes([]), 4);
+  assert.equal(waitMinutes(["--for", "120"]), 120);
+  assert.ok(Number.isNaN(waitMinutes(["--for"])));
+  assert.ok(Number.isNaN(waitMinutes(["120"])));
+  assert.ok(!(waitMinutes(["--for", "-1"]) > 0));
 });

@@ -71,7 +71,7 @@ the sink, and the impact. Report only issues with a concrete path. Under 400
 words.
 ```
 
-## verify (tier 2, one subagent)
+## verify (tier 2 with three or more candidates, one subagent)
 
 Start one fresh `general-purpose` subagent with every candidate batched. Send each candidate's `where`, `defect`, and `scenario`, never your reasoning:
 
