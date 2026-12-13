@@ -4,7 +4,7 @@ Someone else's PR, on any forge: GitHub, GitLab, Bitbucket, Azure DevOps, or ano
 
 ## Gather
 
-- From the forge, once each: the PR's title, body, URL, head branch and commit, base branch, changed files with additions and deletions, its earlier reviews and comments, its line comments (the `history` lens uses them), and its checks. A failing check becomes a finding only with a scenario that ties it to this diff; otherwise it stays in `ci.note`.
+- From the forge, once each: the PR's title, body, URL, head branch and commit, base branch, changed files with additions and deletions, its earlier reviews and comments, its line comments (the `history` lens uses them), and its checks. A failing check becomes a finding only with a scenario that ties it to this diff; otherwise it is one line in the report (in `verified` when headless).
 - When the PR body has a **Review rounds** section (written by `/ship`'s review loop), read it: the `history` lens checks that each finding it lists as fixed holds at the head.
 - Linked tickets: the title and body of each ticket the body closes or references, at most three, from whatever tracker holds them.
 - Test in a throwaway **worktree**, so the human's checkout is untouched. In the human's clone of the repo (the current directory when it is one; otherwise a partial clone, `--filter=blob:none`, into scratch), fetch the PR's head into a local branch `guided-review/pr-<n>` (the head branch itself, or the forge's PR ref such as `pull/<n>/head` or `merge-requests/<n>/head`), then:

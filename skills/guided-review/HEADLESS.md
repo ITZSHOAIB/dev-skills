@@ -4,7 +4,7 @@ For `/ship`'s review loop: a review with nobody to ask, whose result goes to a f
 
 - **PR only.** Given a git ref, print `headless needs a PR` and stop.
 - **Nobody to ask.** Anything you would ask the human becomes a question in the output; never wait for an answer. Questions stop `/ship`'s loop and go to the human.
-- **Gather** as in PR mode, worktree included. Also read, from each linked ticket, the comments headed `_From /ship grilling_` or `_From /refine`, and the titles of the repo's ADRs (`docs/adr/`, `docs/decisions/`, `adr/`): these are the decisions a fix must not undo. With `--since` and `--previous`, follow PR mode's Re-review.
+- **Gather** as in PR mode, worktree included. Also collect the **decisions**: from each linked ticket (and its parent epic, when the ticket is one slice of it), the body's Decisions section and the comments headed `_From /ship grilling_` or `_From /refine`; and the repo's ADRs (`docs/adr/`, `docs/decisions/`, `adr/`). Check the change against them as claims. With `--since` and `--previous`, follow PR mode's Re-review.
 - **Triage, Find, Verify** as in SKILL.md, unchanged: only findings at 80 or above are kept.
 - **Write** the JSON below to `--out`, then remove the worktree as in PR mode's Hand off step 1. Print only the `--out` path. Post nothing to the forge.
 
@@ -21,6 +21,6 @@ For `/ship`'s review loop: a review with nobody to ask, whose result goes to a f
 ```
 
 - `round` is R's `round` + 1 with `--previous`, else 1.
-- `conflicts` names the grill decision or ADR a finding's fix would go against, quoted briefly; empty when none. A finding that would undo a decision is still reported, never dropped: the human settles it.
+- `conflicts` names the decision or ADR, quoted briefly, that the change or the finding's fix goes against; empty when none. A change that undoes a decision is a finding with `conflicts` set, even when it is consistent with itself: a decision changes only with the human. It is never dropped.
 - A finding from the `security` lens keeps `lens: "security"`, so `/ship` can tell a blocking security finding apart.
 - An empty `findings` and `questions` means the round is clean.
