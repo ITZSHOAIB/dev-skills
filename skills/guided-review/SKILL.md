@@ -58,7 +58,7 @@ Done when `type`, `tier`, and every lens's run or skip decision with its `why` a
 
 ## 3. Find
 
-Run the main pass yourself. Start the chosen lenses together, using the prompts in [LENSES.md](LENSES.md). Read beyond the diff only where a suspicion needs it (a caller, the server behind a client change).
+Run the main pass yourself. When a lens beyond the main pass runs, read [LENSES.md](LENSES.md) and start the chosen lenses together with its prompts; otherwise don't read it. Read beyond the diff only where a suspicion needs it (a caller, the server behind a client change).
 
 Each candidate needs a **scenario**: a concrete input or state, then the wrong behaviour. A suspicion without one is dropped. A broken repo rule counts. A call only the human can make becomes a question, never a finding.
 
