@@ -50,6 +50,12 @@ test("reads the ship-screenshots block", () => {
   });
 });
 
+test("an optional setup step runs after install, for data a fresh worktree lacks", () => {
+  const withSetup = BLOCK.replace("a11y: pnpm a11y", "a11y: pnpm a11y\nsetup: pnpm catalogue:pull");
+  assert.equal(parseShots(agents(withSetup)).setup, "pnpm catalogue:pull");
+  assert.equal(parseShots(agents(BLOCK)).setup, undefined);
+});
+
 test("a block without start, url or pages is an error, not a silent skip", () => {
   assert.throws(() => parseShots(agents("```ship-screenshots\nwhen: src/**\nurl: http://x\npages: /\n```")), /start/);
   assert.throws(() => parseShots(agents("```ship-screenshots\nwhen: src/**\nstart: x\npages: /\n```")), /url/);

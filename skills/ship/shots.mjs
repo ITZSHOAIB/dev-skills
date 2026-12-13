@@ -12,7 +12,7 @@ import { globToRegex } from "./limits.mjs";
 const block = (text) => /```ship-screenshots\n([\s\S]*?)```/.exec(text ?? "")?.[1];
 const list = (value) => value.split(",").map((s) => s.trim()).filter(Boolean);
 
-/** Reads the ```ship-screenshots block: `when`, `start`, `url`, `pages`, optional `a11y`. */
+/** Reads the ```ship-screenshots block: `when`, `start`, `url`, `pages`, optional `setup` and `a11y`. */
 export function parseShots(text) {
   const body = block(text);
   if (!body) return undefined;
@@ -29,6 +29,7 @@ export function parseShots(text) {
     start: fields.start,
     url: fields.url.replace(/\/$/, ""),
     pages: list(fields.pages),
+    ...(fields.setup ? { setup: fields.setup } : {}),
     ...(fields.a11y ? { a11y: fields.a11y } : {}),
   };
 }

@@ -38,12 +38,13 @@ For a UI change, the PR body gets before and after shots of each page, desktop a
 when: src/**/*.astro, src/**/*.css
 start: pnpm dev --port 4321
 url: http://localhost:4321
-pages: /, /show/breaking-bad
+pages: /, /shows/chernobyl/
+setup: pnpm catalogue:pull
 a11y: pnpm a11y
 ```
 ````
 
-`when` decides what counts as a UI change; the shots come from the repo's own Playwright and live on an orphan `ship-shots` branch, never merged. A failing `a11y` is a red check. Without the block, ship skips this.
+`when` decides what counts as a UI change; `setup` runs after install, for generated data a fresh worktree lacks; the shots come from the repo's own Playwright and live on an orphan `ship-shots` branch, never merged. A failing `a11y` is a red check. Without the block, ship skips this.
 
 ## Merge gate
 
