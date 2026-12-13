@@ -237,6 +237,30 @@ It saves the App's id and private key in `~/.config/dev-skills/` (never inside a
 
 To create the App by hand instead, give it exactly these repository permissions and nothing else: **Contents** read and write, **Pull requests** read and write, **Issues** read and write, **Checks** read, **Commit statuses** read, **Metadata** read. No webhook. Then write `~/.config/dev-skills/bot.json` as `{"appId": …, "slug": "…", "botUserId": …, "keyPath": "…"}`, where `botUserId` is the id of the user `<slug>[bot]`.
 
+### Hard limits
+
+Before it pushes, `ship` runs a gate on the actual diff (`skills/ship/limits.mjs`) and stops when a slice is too big to review or touches what only you should change. Its verdict comes from `git`, not from the agent.
+
+| Limit | Default |
+|---|---|
+| Files changed | 25 |
+| Lines added plus removed | 600 |
+| Not counted | Tests (`*.test.*`, `*.spec.*`, `test/`, `tests/`, `__tests__/`), `fixtures/`, lockfiles, `dist/`, snapshots, files marked `linguist-generated` |
+| Paths only a human changes | Migrations, auth, permissions (RBAC, ACLs), payments, secrets and crypto, CI workflows and infra (Docker, Terraform, Kubernetes, Helm) |
+| Dependencies | Any added, removed or upgraded one in `package.json` that the grill did not name |
+
+When it stops, the branch stays local and you get the reasons and a proposed split. A repo changes the limits in its `AGENTS.md`:
+
+````markdown
+```ship-limits
+lines: 800
+files: 30
+allow-paths: src/bridge/**, docs/**
+```
+````
+
+`allow-paths` lifts the path rule for those globs only; the size and dependency limits still apply. The gate reads this block from the base branch, so a slice cannot raise its own limits: a change to the block stops the slice, and you merge it yourself first. A value that is not a whole number stops the gate with an error.
+
 ---
 
 ## PR
