@@ -123,6 +123,8 @@ Claude Code, Codex (`$ship`), OpenCode, any [Agent Skills](https://agentskills.i
 - 📏 **Small slices.** `ship` claims its ticket and [stops a diff](skills/ship/README.md#hard-limits) too big to review or touching what only you should change.
 - 🐟 **Fresh eyes** where context blinds: the cold skills send zero-context readers, then check what they say ([Elephant-Goldfish Model](https://github.com/google/elephant-goldfish-model)).
 
+Why it works this way: [My Light Software Factory: AI Agents Ship, I Decide](https://sohab.dev/blog/light-ai-software-factory-human-in-the-loop), by [Sohab Sk](https://sohab.dev).
+
 ---
 
 <sub>Built on ideas from [Matt Pocock's skills](https://github.com/mattpocock/skills), [Anthropic's code-review plugin](https://claude.com/plugins/code-review), [obra's superpowers](https://github.com/obra/superpowers) and [HumanLayer's skills](https://github.com/humanlayer/skills). Installed with the [Vercel Skills CLI](https://github.com/vercel-labs/skills). [MIT](LICENSE).</sub>
