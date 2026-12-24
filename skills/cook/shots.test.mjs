@@ -30,7 +30,7 @@ function repo(after, before = { "README.md": "hello\n" }) {
 }
 
 const BLOCK = [
-  "```ship-screenshots",
+  "```cook-screenshots",
   "when: src/**/*.astro, src/**/*.css",
   "start: pnpm dev --port 4321",
   "url: http://localhost:4321",
@@ -40,7 +40,7 @@ const BLOCK = [
 ].join("\n");
 const agents = (block) => `# Agents\n\n${block}\n`;
 
-test("reads the ship-screenshots block", () => {
+test("reads the cook-screenshots block", () => {
   assert.deepEqual(parseShots(agents(BLOCK)), {
     when: ["src/**/*.astro", "src/**/*.css"],
     start: "pnpm dev --port 4321",
@@ -57,15 +57,15 @@ test("an optional setup step runs after install, for data a fresh worktree lacks
 });
 
 test("a block without start, url or pages is an error, not a silent skip", () => {
-  assert.throws(() => parseShots(agents("```ship-screenshots\nwhen: src/**\nurl: http://x\npages: /\n```")), /start/);
-  assert.throws(() => parseShots(agents("```ship-screenshots\nwhen: src/**\nstart: x\npages: /\n```")), /url/);
-  assert.throws(() => parseShots(agents("```ship-screenshots\nwhen: src/**\nstart: x\nurl: http://x\n```")), /pages/);
+  assert.throws(() => parseShots(agents("```cook-screenshots\nwhen: src/**\nurl: http://x\npages: /\n```")), /start/);
+  assert.throws(() => parseShots(agents("```cook-screenshots\nwhen: src/**\nstart: x\npages: /\n```")), /url/);
+  assert.throws(() => parseShots(agents("```cook-screenshots\nwhen: src/**\nstart: x\nurl: http://x\n```")), /pages/);
 });
 
 test("no block on the base: screenshots are skipped", () => {
   const verdict = plan({ cwd: repo({ "src/a.astro": "<p/>\n" }), base: "base" });
   assert.equal(verdict.applies, false);
-  assert.match(verdict.reason, /no ship-screenshots block/);
+  assert.match(verdict.reason, /no cook-screenshots block/);
 });
 
 test("a diff that touches no UI file is skipped", () => {
@@ -103,13 +103,17 @@ test("page slugs are file-safe", () => {
   assert.equal(slugOf("/search?q=a b"), "search-q-a-b");
 });
 
-test("the table pairs before and after per page, linked to the ship-shots branch", () => {
+test("the table pairs before and after per page, linked to the cook-shots branch", () => {
   const md = table({ repo: "acme/app", pr: 12, pages: ["/", "/show/x"] });
   assert.match(md, /^## Screenshots/);
   assert.match(md, /\| Page \| Before \| After \|/);
-  const raw = "https://github.com/acme/app/blob/ship-shots/pr-12/";
+  const raw = "https://github.com/acme/app/blob/cook-shots/pr-12/";
   for (const name of ["home-before-desktop", "home-after-desktop", "home-before-phone", "home-after-phone", "show-x-after-desktop"]) {
     assert.ok(md.includes(`${raw}${name}.png?raw=true`), name);
   }
   assert.match(md, /`\/show\/x`/);
+});
+
+test("still reads the older ship-screenshots block", () => {
+  assert.deepEqual(parseShots(agents("```ship-screenshots\nstart: x\nurl: http://x\npages: /\n```")).pages, ["/"]);
 });

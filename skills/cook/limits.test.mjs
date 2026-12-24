@@ -134,7 +134,7 @@ test("a removed dev dependency counts as a dependency change", () => {
   assert.match(verdict.reasons.join("\n"), /vitest.*removed/);
 });
 
-const agents = (block) => ["# Agents", "", "```ship-limits", ...block, "```", ""].join("\n");
+const agents = (block) => ["# Agents", "", "```cook-limits", ...block, "```", ""].join("\n");
 
 test("AGENTS.md overrides already on the base raise the limits and allow paths", () => {
   const before = { "AGENTS.md": agents(["lines: 1000", "files: 40", "allow-paths: src/auth/**, docs/**"]) };
@@ -153,12 +153,12 @@ test("a slice cannot raise its own limits by changing the overrides in its diff"
   const reasons = verdict.reasons.join("\n");
   assert.match(reasons, /CI or infra path \.github\/workflows\/ci\.yml/);
   assert.match(reasons, /lines changed; the limit is 600/);
-  assert.match(reasons, /ship-limits.*AGENTS\.md.*human/);
+  assert.match(reasons, /cook-limits.*AGENTS\.md.*human/);
 });
 
 test("a malformed limit is an error, not a switched-off limit", () => {
-  assert.throws(() => parseOverrides("```ship-limits\nlines: 1,000\n```\n"), /lines.*1,000/);
-  assert.throws(() => parseOverrides("```ship-limits\nfiles: 800 files\n```\n"), /files/);
+  assert.throws(() => parseOverrides("```cook-limits\nlines: 1,000\n```\n"), /lines.*1,000/);
+  assert.throws(() => parseOverrides("```cook-limits\nfiles: 800 files\n```\n"), /files/);
   const before = { "AGENTS.md": agents(["lines: 1,000"]) };
   assert.throws(() => check({ cwd: repo({ "src/a.js": lines(5000) }, before), base: "base" }), /lines/);
 });
@@ -170,10 +170,14 @@ test("a permissions path is refused", () => {
   }
 });
 
-test("parseOverrides reads only the ship-limits block", () => {
-  assert.deepEqual(parseOverrides("lines: 9\n```ship-limits\nfiles: 3\nallow-paths: a/**\n```\n"), {
+test("parseOverrides reads only the cook-limits block", () => {
+  assert.deepEqual(parseOverrides("lines: 9\n```cook-limits\nfiles: 3\nallow-paths: a/**\n```\n"), {
     files: 3,
     allowPaths: ["a/**"],
   });
   assert.deepEqual(parseOverrides("no block here"), {});
+});
+
+test("parseOverrides still reads the older ship-limits block", () => {
+  assert.deepEqual(parseOverrides("```ship-limits\nlines: 800\n```\n"), { lines: 800 });
 });

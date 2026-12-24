@@ -16,9 +16,9 @@
 <p align="center"><b><a href="#quick-start">Quick start</a></b> · <a href="#the-skills">Skills</a> · <a href="#the-kitchen-line">The kitchen line</a> · <a href="#house-rules">House rules</a></p>
 
 <p align="center">
-  <img src="assets/ship-demo.gif" alt="A /ship run: claim ticket #7, six grill questions answered with 'yes to all', two tests fail first, the code is cooked, 28 unit and 4 end-to-end tests pass, the gate says ok, a draft PR, a clean review round on another model, and PR #23 is ready for the human to merge." width="820">
+  <img src="assets/cook-demo.gif" alt="A /cook run: claim ticket #7, six grill questions answered with 'yes to all', two tests fail first, the code is cooked, 28 unit and 4 end-to-end tests pass, the gate says ok, a draft PR, a clean review round on another model, and PR #23 is ready for the human to merge." width="820">
   <br>
-  <sub>One real <code>/ship</code> run, condensed: <a href="https://github.com/ITZSHOAIB/to-mcp-app/pull/23">to-mcp-app#7 → PR #23</a>. You speak twice: at the grill and at the pass.</sub>
+  <sub>One real <code>/cook</code> run (it was called <code>/ship</code> then), condensed: <a href="https://github.com/ITZSHOAIB/to-mcp-app/pull/23">to-mcp-app#7 → PR #23</a>. You speak twice: at the grill and at the pass.</sub>
 </p>
 
 ## Quick start
@@ -27,10 +27,12 @@
 npx skills add ITZSHOAIB/dev-skills -g
 ```
 
+> **`/ship` is now `/cook`.** Claude Code added [its own `/ship`](https://code.claude.com/docs/en/ship-command) and reserves the name, so ours no longer loaded there. [What changed, and how to update](skills/cook/README.md#renamed-from-ship).
+
 Then open a new agent session and try one:
 
 ```text
-/ship "add a --version flag" --no-pr     build something small, test-first
+/cook "add a --version flag" --no-pr     build something small, test-first
 /guided-review main                      a fresh pair of eyes on your branch
 ```
 
@@ -38,7 +40,7 @@ Then open a new agent session and try one:
 
 ```mermaid
 flowchart LR
-    A["🧾 Order<br/><b>to-epics</b> · <b>refine</b>"] --> B["🔥 Cook<br/><b>ship</b>"]
+    A["🧾 Order<br/><b>to-epics</b> · <b>refine</b>"] --> B["🔥 Cook<br/><b>cook</b>"]
     B --> C["🥄 Taste ×3<br/><b>guided-review</b>"]
     C -->|"not yet"| B
     C -->|"needs a call"| D
@@ -69,9 +71,9 @@ Turns a report, or an epic's next slice, into a ticket ready to build.<br>
 <tr>
 <td valign="top">
 
-### 🔥 [Ship](skills/ship/README.md)
+### 🔥 [Cook](skills/cook/README.md)
 Builds a ticket test-first, opens a PR, reviews it until clean.<br>
-`/ship #42`
+`/cook #42`
 
 </td>
 <td valign="top">
@@ -109,7 +111,7 @@ Fresh testers install and use your product from the docs alone.<br>
 <td valign="top">
 
 ### ⚙️ Works with
-Claude Code, Codex (`$ship`), OpenCode, any [Agent Skills](https://agentskills.io) agent.<br>
+Claude Code, Codex (`$cook`), OpenCode, any [Agent Skills](https://agentskills.io) agent.<br>
 `cold-review` is an alias for `guided-review`.
 
 </td>
@@ -118,9 +120,9 @@ Claude Code, Codex (`$ship`), OpenCode, any [Agent Skills](https://agentskills.i
 
 ## House rules
 
-- 🔔 **Only you merge.** No skill approves or merges. `ship` stops for you on anything that needs a decision.
+- 🔔 **Only you merge.** No skill approves or merges. `cook` stops for you on anything that needs a decision.
 - 🔎 **Every finding is verified** against the source before it reaches you; invented ones are dropped.
-- 📏 **Small slices.** `ship` claims its ticket and [stops a diff](skills/ship/README.md#hard-limits) too big to review or touching what only you should change.
+- 📏 **Small slices.** `cook` claims its ticket and [stops a diff](skills/cook/README.md#hard-limits) too big to review or touching what only you should change.
 - 🐟 **Fresh eyes** where context blinds: the cold skills send zero-context readers, then check what they say ([Elephant-Goldfish Model](https://github.com/google/elephant-goldfish-model)).
 
 Why it works this way: [My Light Software Factory: AI Agents Ship, I Decide](https://sohab.dev/blog/light-ai-software-factory-human-in-the-loop), by [Sohab Sk](https://sohab.dev).

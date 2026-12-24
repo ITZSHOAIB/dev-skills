@@ -36,10 +36,10 @@ const NO_GO = [
 
 const DEP_FIELDS = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
 
-const overridesBlock = (text) => /```ship-limits\n([\s\S]*?)```/.exec(text ?? "")?.[1];
+const overridesBlock = (text) => /```(?:cook|ship)-limits\n([\s\S]*?)```/.exec(text ?? "")?.[1];
 
 /**
- * Reads the ```ship-limits block of an AGENTS.md: `files`, `lines`, `allow-paths`.
+ * Reads the ```cook-limits block of an AGENTS.md (or ```ship-limits, its older name): `files`, `lines`, `allow-paths`.
  * A value that is not a whole number is an error, so a typo can never switch a limit off.
  */
 export function parseOverrides(text) {
@@ -49,7 +49,7 @@ export function parseOverrides(text) {
   for (const line of block.split("\n")) {
     const [key, value] = line.split(/:(.*)/).map((s) => s?.trim());
     if (key === "files" || key === "lines") {
-      if (!/^\d+$/.test(value ?? "")) throw new Error(`ship-limits in AGENTS.md: ${key} must be a whole number, not "${value}".`);
+      if (!/^\d+$/.test(value ?? "")) throw new Error(`cook-limits in AGENTS.md: ${key} must be a whole number, not "${value}".`);
       overrides[key] = Number(value);
     }
     if (key === "allow-paths") overrides.allowPaths = value.split(",").map((s) => s.trim()).filter(Boolean);
@@ -120,7 +120,7 @@ export function check({ cwd = process.cwd(), base, allowDeps = [] }) {
   if (totals.lines > limits.lines) reasons.push(`${totals.lines} lines changed; the limit is ${limits.lines}.`);
 
   if (overridesBlock(show(base, "AGENTS.md")) !== overridesBlock(show("HEAD", "AGENTS.md"))) {
-    reasons.push("the ship-limits block in AGENTS.md changes in this diff: a human merges limit changes first.");
+    reasons.push("the cook-limits block in AGENTS.md changes in this diff: a human merges limit changes first.");
   }
 
   for (const { file } of changed) {
