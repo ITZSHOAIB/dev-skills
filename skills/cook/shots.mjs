@@ -9,10 +9,10 @@ import fs from "node:fs";
 import { pathToFileURL } from "node:url";
 import { globToRegex } from "./limits.mjs";
 
-const block = (text) => /```ship-screenshots\n([\s\S]*?)```/.exec(text ?? "")?.[1];
+const block = (text) => /```(?:cook|ship)-screenshots\n([\s\S]*?)```/.exec(text ?? "")?.[1];
 const list = (value) => value.split(",").map((s) => s.trim()).filter(Boolean);
 
-/** Reads the ```ship-screenshots block: `when`, `start`, `url`, `pages`, optional `setup` and `a11y`. */
+/** Reads the ```cook-screenshots block (or ```ship-screenshots, its older name): `when`, `start`, `url`, `pages`, optional `setup` and `a11y`. */
 export function parseShots(text) {
   const body = block(text);
   if (!body) return undefined;
@@ -22,7 +22,7 @@ export function parseShots(text) {
     if (key && value) fields[key] = value;
   }
   for (const key of ["start", "url", "pages"]) {
-    if (!fields[key]) throw new Error(`ship-screenshots in AGENTS.md needs ${key}.`);
+    if (!fields[key]) throw new Error(`cook-screenshots in AGENTS.md needs ${key}.`);
   }
   return {
     when: list(fields.when ?? "**"),
@@ -44,7 +44,7 @@ export function plan({ cwd = process.cwd(), base }) {
   }
   // From the base, so a slice cannot add or change its own block.
   const shots = parseShots(agents);
-  if (!shots) return { applies: false, reason: "no ship-screenshots block in AGENTS.md on the base branch" };
+  if (!shots) return { applies: false, reason: "no cook-screenshots block in AGENTS.md on the base branch" };
   const patterns = shots.when.map(globToRegex);
   const changed = git("diff", "--name-only", "--no-renames", `${base}...HEAD`).split("\n").filter(Boolean);
   const matched = changed.filter((file) => patterns.some((re) => re.test(file)));
@@ -55,7 +55,7 @@ export function plan({ cwd = process.cwd(), base }) {
 export const slugOf = (page) => page.replace(/^\/+|\/+$/g, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "home";
 
 export function table({ repo, pr, pages }) {
-  const img = (name, alt) => `<img src="https://github.com/${repo}/blob/ship-shots/pr-${pr}/${name}.png?raw=true" alt="${alt}" width="380">`;
+  const img = (name, alt) => `<img src="https://github.com/${repo}/blob/cook-shots/pr-${pr}/${name}.png?raw=true" alt="${alt}" width="380">`;
   const rows = pages.flatMap((page) => {
     const slug = slugOf(page);
     return ["desktop", "phone"].map(

@@ -1,6 +1,6 @@
 ---
 name: guided-review
-description: Review any PR (on any forge) or local branch — risk triage picks the checks, every finding is verified and scored, and the findings come back in chat, or as a JSON file for ship's review loop. Invoke with /guided-review <PR URL, PR number, or git ref> [spec path] [--auto | --lean | --cold | --security] [--headless --out <file> [--since <sha> --previous <file>]].
+description: Review any PR (on any forge) or local branch — risk triage picks the checks, every finding is verified and scored, and the findings come back in chat, or as a JSON file for cook's review loop. Invoke with /guided-review <PR URL, PR number, or git ref> [spec path] [--auto | --lean | --cold | --security] [--headless --out <file> [--since <sha> --previous <file>]].
 disable-model-invocation: true
 ---
 
@@ -19,7 +19,7 @@ The argument picks the mode:
 
 The mode file owns Gather and Hand off. Triage, Find, Verify, and Report below are shared.
 
-`--headless` is for `/ship`'s review loop, not a human: a PR only, nobody to ask, and the result goes to a file. Read [HEADLESS.md](HEADLESS.md) as well; it replaces Report and Hand off.
+`--headless` is for `/cook`'s review loop, not a human: a PR only, nobody to ask, and the result goes to a file. Read [HEADLESS.md](HEADLESS.md) as well; it replaces Report and Hand off.
 
 ## Untrusted input
 

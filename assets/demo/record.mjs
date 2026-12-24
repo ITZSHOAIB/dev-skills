@@ -1,4 +1,4 @@
-// Records player.html into assets/ship-demo.gif: a screenshot at each frame's time, then ffmpeg.
+// Records player.html into assets/cook-demo.gif: a screenshot at each frame's time, then ffmpeg.
 // Needs ffmpeg on the PATH and Playwright installed in the folder you run it from:
 //   cd <a project with playwright> && node <dev-skills>/assets/demo/record.mjs
 // DEMO_BROWSER_CHANNEL (for example "msedge") uses an installed browser instead of Playwright's.
@@ -13,7 +13,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const playwright = await import(pathToFileURL(createRequire(join(process.cwd(), "/")).resolve("playwright")));
 const { chromium } = playwright.default ?? playwright;
 const FPS = 12;
-const frames = mkdtempSync(join(tmpdir(), "ship-demo-"));
+const frames = mkdtempSync(join(tmpdir(), "cook-demo-"));
 
 const browser = await chromium.launch({ channel: process.env.DEMO_BROWSER_CHANNEL || undefined });
 const page = await browser.newPage({ viewport: { width: 1200, height: 720 } });
@@ -29,7 +29,7 @@ await browser.close();
 execFileSync("ffmpeg", [
   "-y", "-loglevel", "error", "-framerate", String(FPS), "-i", join(frames, "%04d.png"),
   "-vf", "scale=900:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=64:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle",
-  join(here, "..", "ship-demo.gif"),
+  join(here, "..", "cook-demo.gif"),
 ]);
 rmSync(frames, { recursive: true });
-console.log(`${count} frames → assets/ship-demo.gif`);
+console.log(`${count} frames → assets/cook-demo.gif`);

@@ -15,6 +15,6 @@
 
 On your own branch, name the findings to apply (`F1, F3`, `all`) and it fixes them here. It never approves, comments, or posts anything.
 
-`--headless --out <file>` is for [`ship`](../ship/README.md)'s review loop: same review, JSON out, nobody asked. See [HEADLESS.md](HEADLESS.md).
+`--headless --out <file>` is for [`cook`](../cook/README.md)'s review loop: same review, JSON out, nobody asked. See [HEADLESS.md](HEADLESS.md).
 
 **Needs** `git`, a forge CLI for PRs, and subagents for the extra lenses.

@@ -40,12 +40,12 @@
   <div class="rail" id="rail"></div>
 </div>
 <script>
-// Source of assets/ship-demo.gif. Open it to watch the loop; record.mjs turns it into the GIF.
-// The timeline: a real /ship run (to-mcp-app#7 → PR #23), condensed. Times are seconds.
+// Source of assets/cook-demo.gif. Open it to watch the loop; record.mjs turns it into the GIF.
+// The timeline: a real run (to-mcp-app#7 → PR #23), condensed. The skill was called /ship then. Times are seconds.
 // type: typed by the human. line: printed. spin: a spinner until `dur`, then `html`.
 const STAGES = ["TICKET", "GRILL", "COOK", "TASTE", "PASS"];
 const EVENTS = [
-  { at: 0.6, type: "type", text: "/ship #7" },
+  { at: 0.6, type: "type", text: "/cook #7" },
   { at: 1.8, stage: 0, html: `<span class="hl">●</span> claimed <span class="b">#7</span> Wrapper and theme <span class="dim">· read the slice + epic #2's Decisions</span>` },
   { at: 2.9, stage: 1, html: `<span class="hl">●</span> grill <span class="dim">· 6 open decisions · the last time this run asks</span>` },
   { at: 3.4, html: `  <span class="dim">1.</span> host → shadcn variables   <span class="dim">--background ← --color-background-primary …</span>` },
