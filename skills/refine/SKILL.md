@@ -47,6 +47,9 @@ The command or test, and its red output. (Bugs only.)
 ## Acceptance
 - [ ] One item per line, each checkable by a test or a command.
 
+## Decisions
+- What the human settled, one line each with its reason. (Leave out when there are none.)
+
 ## Open decisions
 - One line each, or "None."
 ```
@@ -57,7 +60,7 @@ Done when every acceptance item is checkable and nothing the report asks for is 
 
 ## 5. Post
 
-Show the draft and the labels. After the human approves the text, post it: a comment plus labels on an existing ticket, or a new ticket for a pasted report. Without approval or a tracker you can reach, print it and stop.
+Show the draft and the labels, with your recommendation on each open decision. A decision the human settles moves to **Decisions**, where `/cook` and its reviewer read it as settled. After the human approves the text, post it: a comment plus labels on an existing ticket, or a new ticket for a pasted report. Without approval or a tracker you can reach, print it and stop.
 
 Report the ticket's link, and for a bug or feature suggest `/cook <ticket>`.
 
