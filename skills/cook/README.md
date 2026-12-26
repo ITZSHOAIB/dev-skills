@@ -29,7 +29,7 @@ Set `COOK_REVIEWER` to a one-shot command on a different model, allowed only to 
 COOK_REVIEWER='claude -p --model claude-sonnet-5-5 --permission-mode dontAsk --allowedTools="Read,Grep,Glob,Write,Bash(cd:*),Bash(git:*),Bash(gh:*),Bash(node --test:*)"'
 ```
 
-Keep the `=` after `--allowedTools`. On Windows add the same entries as `PowerShell(…)`, and run with `MSYS_NO_PATHCONV=1` from Git Bash. Unset, it uses a fresh subagent.
+Keep the `=` after `--allowedTools`. On Windows add the same entries as `PowerShell(…)`, and run with `MSYS_NO_PATHCONV=1` from Git Bash. Unset, it uses a fresh subagent. Quotes inside the value are fine: cook runs it through `eval`, and on Windows it reads your current user setting, so a change needs no app restart.
 
 ## Screenshots
 
