@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-38bdf8.svg?style=flat-square" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/skills-7-6fd3ff.svg?style=flat-square" alt="7 skills">
+  <img src="https://img.shields.io/badge/skills-8-6fd3ff.svg?style=flat-square" alt="8 skills">
   <img src="https://img.shields.io/badge/works%20with-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20OpenCode-f59e0b.svg?style=flat-square" alt="Works with Claude Code, Codex and OpenCode">
 </p>
 
@@ -116,6 +116,15 @@ Claude Code, Codex (`$cook`), OpenCode, any [Agent Skills](https://agentskills.i
 
 </td>
 </tr>
+<tr>
+<td colspan="2" valign="top">
+
+### 🍽️ [Design Page](skills/design-page/README.md)
+Outside the kitchen line: designs a page people understand in seconds, from real design references and three working samples.<br>
+`/design-page the landing page`
+
+</td>
+</tr>
 </table>
 
 ## House rules
@@ -129,4 +138,4 @@ Why it works this way: [My Light Software Factory: AI Agents Ship, I Decide](htt
 
 ---
 
-<sub>Built on ideas from [Matt Pocock's skills](https://github.com/mattpocock/skills), [Anthropic's code-review plugin](https://claude.com/plugins/code-review), [obra's superpowers](https://github.com/obra/superpowers) and [HumanLayer's skills](https://github.com/humanlayer/skills). Installed with the [Vercel Skills CLI](https://github.com/vercel-labs/skills). [MIT](LICENSE).</sub>
+<sub>Built on ideas from [Matt Pocock's skills](https://github.com/mattpocock/skills), [Anthropic's code-review plugin](https://claude.com/plugins/code-review), [obra's superpowers](https://github.com/obra/superpowers) and [HumanLayer's skills](https://github.com/humanlayer/skills). `design-page` packages a technique shared by [Smith Gajjar](https://github.com/smithg09). Installed with the [Vercel Skills CLI](https://github.com/vercel-labs/skills). [MIT](LICENSE).</sub>
